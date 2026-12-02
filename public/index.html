@@ -2667,10 +2667,41 @@
 
         /* ---------- Backup ---------- */
 
-        function exportData() {
-            const text = JSON.stringify(animeList, null, 2);
-            const file = new Blob([text], { type: "application/json" });
+        // True only inside the Android/iOS app, never in a laptop or phone browser.
+        // window.Capacitor is injected by the app even though it loads the live
+        // site directly, so this page works unchanged in both places.
+        function isNativeApp() {
+            return Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+        }
 
+        async function exportData() {
+            const text = JSON.stringify(animeList, null, 2);
+
+            // The app's WebView can't use a download link (<a download>) at all,
+            // so inside the app we write the file to app storage and hand it to
+            // Android's own share sheet (Save to Files, WhatsApp, Gmail, ...).
+            if (isNativeApp()) {
+                try {
+                    const { Filesystem, Share } = window.Capacitor.Plugins;
+                    const written = await Filesystem.writeFile({
+                        path: "anime-backup.json",
+                        data: text,
+                        directory: "CACHE",
+                        encoding: "utf8"
+                    });
+                    await Share.share({
+                        title: "Anime Tracker backup",
+                        dialogTitle: "Save or send your backup",
+                        files: [written.uri]
+                    });
+                    return;
+                } catch (error) {
+                    console.log("Native share failed, falling back to a download link", error);
+                    // fall through: on some devices the link below still works
+                }
+            }
+
+            const file = new Blob([text], { type: "application/json" });
             const link = document.createElement("a");
             link.href = URL.createObjectURL(file);
             link.download = "anime-backup.json";
@@ -2964,6 +2995,38 @@
                 syncNow();
             }
         });
+
+        /* ---------- Offline page loading (service worker) ---------- */
+        // Network-first: see sw.js for how this stays fresh after a deploy.
+        if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.register("/sw.js").catch(function (error) {
+                console.log("Service worker registration failed", error);
+            });
+        }
+
+        /* ---------- Android back button ---------- */
+        //
+        // Without this, Android's back button would close the whole app even
+        // while the Edit popup or the celebration screen is open. Like an ABAP
+        // dynpro's PAI: we check what's open FIRST, and only let the normal
+        // "go back / exit" behaviour happen when nothing needs closing.
+        if (isNativeApp()) {
+            window.Capacitor.Plugins.App.addListener("backButton", function (event) {
+                if (document.getElementById("edit-dialog").open) {
+                    closeEdit();
+                    return;
+                }
+                if (document.getElementById("celebration").classList.contains("show")) {
+                    closeCelebration();
+                    return;
+                }
+                if (event.canGoBack) {
+                    window.history.back();
+                } else {
+                    window.Capacitor.Plugins.App.exitApp();
+                }
+            });
+        }
 
         /* ---------- Start ---------- */
         if (!getPassphrase()) {
