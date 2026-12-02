@@ -96,12 +96,134 @@
         return list;
     }
 
+    /* ---------- Merge ---------- */
+
+    // AniList info. A background fetch fills these WITHOUT changing updatedAt,
+    // so the merge copies them over when the winning copy doesn't have them.
+    const META_FIELDS = ["poster", "banner", "color", "genres", "score", "minutesPerEpisode"];
+
+    function isMissing(value) {
+        return value === undefined
+            || value === null
+            || (Array.isArray(value) && value.length === 0);
+    }
+
+    function timeOf(anime) {
+        return Number(anime.updatedAt) || 0;
+    }
+
+    function sameTitle(a, b) {
+        return normalizeName(a.name) === normalizeName(b.name) && getType(a) === getType(b);
+    }
+
+    // Two copies of the SAME anime (same id) -> one copy.
+    //
+    // RULE: the copy with the newer updatedAt wins.
+    // TIE-BREAK: if both have the same updatedAt (e.g. both 0 right after
+    // migration), the SERVER copy wins. The server and the browser both use
+    // this exact rule, so the result never flip-flops between devices.
+    function mergeItem(serverItem, localItem) {
+        let winner = serverItem;
+        let loser = localItem;
+        if (timeOf(localItem) > timeOf(serverItem)) {
+            winner = localItem;
+            loser = serverItem;
+        }
+
+        const result = Object.assign({}, winner);
+
+        // Fill in AniList info the winner is missing, but only if it's still
+        // the same title. (After a rename the old poster belongs to the old
+        // name; the app fetches a fresh one instead.)
+        if (sameTitle(winner, loser)) {
+            META_FIELDS.forEach(function (field) {
+                if (isMissing(result[field]) && !isMissing(loser[field])) {
+                    result[field] = loser[field];
+                }
+            });
+        }
+
+        return result;
+    }
+
+    // Two "deleted" maps { id: deletedAt } -> one map, keeping the newest time.
+    function mergeDeleted(serverDeleted, localDeleted) {
+        const result = Object.assign({}, serverDeleted || {});
+        Object.keys(localDeleted || {}).forEach(function (id) {
+            const time = Number(localDeleted[id]) || 0;
+            if (result[id] === undefined || time > result[id]) {
+                result[id] = time;
+            }
+        });
+        return result;
+    }
+
+    // THE merge. Used on the server (stored data + incoming upload) and in
+    // the browser (server's reply + whatever changed locally meanwhile).
+    //   serverData / localData = { items: [anime...], deleted: { id: time } }
+    //
+    // 1. Merge, never replace: an anime present on only one side is kept.
+    // 2. Same id on both sides -> mergeItem (newer wins, tie -> server).
+    // 3. Tombstones: if deletedAt >= the anime's updatedAt, it stays deleted.
+    //    If someone edited it AFTER the delete, the edit wins and it comes back.
+    // 4. Result is sorted by sortKey (ties by id, so every device agrees).
+    function mergeData(serverData, localData) {
+        const serverItems = (serverData && serverData.items) || [];
+        const localItems = (localData && localData.items) || [];
+        const deleted = mergeDeleted(serverData && serverData.deleted, localData && localData.deleted);
+
+        const byId = new Map();
+
+        serverItems.forEach(function (item) {
+            if (item && item.id !== undefined) {
+                byId.set(item.id, item);
+            }
+        });
+
+        localItems.forEach(function (item) {
+            if (!item || item.id === undefined) {
+                return;
+            }
+            const serverItem = byId.get(item.id);
+            if (serverItem === undefined) {
+                byId.set(item.id, item);
+            } else {
+                byId.set(item.id, mergeItem(serverItem, item));
+            }
+        });
+
+        const items = [];
+        byId.forEach(function (item, id) {
+            const deletedAt = deleted[id];
+            if (deletedAt !== undefined && deletedAt >= timeOf(item)) {
+                return;   // stays deleted
+            }
+            items.push(item);
+        });
+
+        items.sort(compareOrder);
+
+        return { items: items, deleted: deleted };
+    }
+
+    function compareOrder(a, b) {
+        const diff = (Number(a.sortKey) || 0) - (Number(b.sortKey) || 0);
+        if (diff !== 0) {
+            return diff;
+        }
+        return String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0;
+    }
+
     /* ---------- Export for browser and Node ---------- */
 
     const api = {
         normalizeName: normalizeName,
         getType: getType,
-        migrateData: migrateData
+        migrateData: migrateData,
+        mergeItem: mergeItem,
+        mergeDeleted: mergeDeleted,
+        mergeData: mergeData,
+        compareOrder: compareOrder
     };
 
     if (typeof module !== "undefined" && module.exports) {

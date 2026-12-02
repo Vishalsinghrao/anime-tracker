@@ -1511,9 +1511,7 @@
         // Keep the array itself in sortKey order, so the index-based buttons
         // (onclick="addEpisode(5)") always point at what's on screen.
         function sortList() {
-            animeList.sort(function (a, b) {
-                return a.sortKey - b.sortKey;
-            });
+            animeList.sort(AnimeSync.compareOrder);   // by sortKey (same rule as the merge)
         }
 
         // Used when an anime becomes Completed: the newest sortKey puts it
