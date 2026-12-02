@@ -1,4 +1,13 @@
 [build]
   # Only this folder is published to the website.
-  # Everything else (.env, netlify.toml, package.json, backups/, notes) is never served.
+  # Everything else (.env, netlify.toml, package.json, backups/, netlify/, tests/) is never served.
   publish = "public"
+
+[functions]
+  # Server code (the sync API). Runs on Netlify, is never served as a file.
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[dev]
+  # "netlify dev": serve public/ as plain static files + run the functions locally.
+  framework = "#static"

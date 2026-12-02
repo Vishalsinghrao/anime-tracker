@@ -1,0 +1,10 @@
+{
+  "name": "anime-tracker",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^10.7.13"
+  }
+}
