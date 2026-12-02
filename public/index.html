@@ -1008,6 +1008,64 @@
             border-radius: 50%;
         }
 
+        /* ================= SYNC STATUS ================= */
+        .greeting-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sync-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: 600;
+            white-space: nowrap;
+            color: var(--muted);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 999px !important;
+            box-shadow: none;
+        }
+
+        .sync-dot {
+            width: 7px;
+            height: 7px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            background: var(--muted);
+        }
+
+        .sync-pill.synced .sync-dot {
+            background: #22c55e;
+        }
+
+        .sync-pill.syncing .sync-dot {
+            background: var(--accent);
+            animation: syncPulse 1s ease-in-out infinite alternate;
+        }
+
+        .sync-pill.needs-passphrase .sync-dot {
+            background: #f59e0b;
+        }
+
+        .sync-pill.locked .sync-dot,
+        .sync-pill.error .sync-dot {
+            background: #f87171;
+        }
+
+        @keyframes syncPulse {
+            to {
+                opacity: 0.3;
+            }
+        }
+
+        .sync-text {
+            margin: 0 0 10px;
+        }
+
         /* ================= EDIT POPUP ================= */
         dialog {
             width: min(92vw, 420px);
@@ -1270,6 +1328,16 @@
         <div class="panel settings-panel">
             <p class="settings-label">Theme</p>
             <div id="theme-picker" class="theme-picker"></div>
+            <p class="settings-label">Sync</p>
+            <p id="sync-text" class="info sync-text"></p>
+            <div id="sync-pass-row" class="form">
+                <input id="sync-pass-input" type="password" placeholder="Sync passphrase" autocomplete="current-password">
+                <button onclick="savePassphrase()">Save</button>
+            </div>
+            <div id="sync-actions" class="form" style="margin-bottom: 18px;">
+                <button class="btn-ghost" onclick="syncNow()">Sync now</button>
+                <button class="btn-ghost" onclick="forgetPassphrase()">Forget passphrase</button>
+            </div>
             <p class="settings-label">Backup</p>
             <div class="form" style="margin-bottom: 0;">
                 <button class="btn-ghost" onclick="exportData()">Export Backup</button>
@@ -1506,6 +1574,7 @@
         // Background AniList info loading must NOT call it.
         function touch(anime) {
             anime.updatedAt = Date.now();
+            noteUserChange();
         }
 
         // Keep the array itself in sortKey order, so the index-based buttons
@@ -1530,81 +1599,8 @@
             const saved = localStorage.getItem(STORAGE_KEY);
 
             if (saved === null) {
-                return [
-                    { name: "Naruto + Naruto Shippuden", episodes: 720, watched: 720, status: "Completed" },
-                    { name: "Death Note", episodes: 37, watched: 37, status: "Completed" },
-                    { name: "Parasyte", episodes: 24, watched: 24, status: "Completed" },
-                    { name: "Mob Psycho 100", episodes: 37, watched: 37, status: "Completed" },
-                    { name: "My Hero Academia", episodes: 171, watched: 171, status: "Completed" },
-                    { name: "Seraph of the End", episodes: 24, watched: 24, status: "Completed" },
-                    { name: "Haikyuu!!", episodes: 85, watched: 85, status: "Completed" },
-                    { name: "The God of High School", episodes: 13, watched: 13, status: "Completed" },
-                    { name: "Golden Time", episodes: 24, watched: 24, status: "Completed" },
-                    { name: "Steins;Gate", episodes: 24, watched: 24, status: "Completed" },
-                    { name: "High School DxD", episodes: 48, watched: 48, status: "Completed" },
-                    { name: "The Daily Life of the Immortal King", episodes: 51, watched: 51, status: "Completed" },
-                    { name: "Jujutsu Kaisen (through Shibuya)", episodes: 47, watched: 47, status: "Completed" },
-                    { name: "One Punch Man", episodes: 36, watched: 36, status: "Completed" },
-                    { name: "Tomodachi Game", episodes: 12, watched: 12, status: "Completed" },
-                    { name: "Classroom of the Elite", episodes: 54, watched: 54, status: "Completed" },
-                    { name: "Digimon Adventure", episodes: 54, watched: 54, status: "Completed" },
-                    { name: "Tokyo Ghoul", episodes: 48, watched: 48, status: "Completed" },
-                    { name: "The Quintessential Quintuplets (S1)", episodes: 12, watched: 12, status: "Completed" },
-                    { name: "Rent-a-Girlfriend (through S3)", episodes: 36, watched: 36, status: "Completed" },
-                    { name: "Highschool of the Dead", episodes: 12, watched: 12, status: "Completed" },
-                    { name: "That Time I Got Reincarnated as a Slime (through S4)", episodes: 96, watched: 96, status: "Completed" },
-                    { name: "Black Clover", episodes: 170, watched: 170, status: "Completed" },
-                    { name: "Trinity Seven", episodes: 12, watched: 12, status: "Completed" },
-                    { name: "Charlotte", episodes: 13, watched: 13, status: "Completed" },
-                    { name: "Hyouka", episodes: 22, watched: 22, status: "Completed" },
-                    { name: "Akame ga Kill!", episodes: 24, watched: 24, status: "Completed" },
-                    { name: "The Misfit of Demon King Academy", episodes: 37, watched: 37, status: "Completed" },
-                    { name: "Attack on Titan", episodes: 94, watched: 94, status: "Completed" },
-                    { name: "Tokyo Revengers", episodes: 50, watched: 50, status: "Completed" },
-                    { name: "Chainsaw Man", episodes: 12, watched: 12, status: "Completed" },
-                    { name: "The Eminence in Shadow", episodes: 32, watched: 32, status: "Completed" },
-                    { name: "Demon Slayer", episodes: 63, watched: 63, status: "Completed" },
-                    { name: "Your Lie in April", episodes: 22, watched: 22, status: "Completed" },
-                    { name: "Fire Force (through S2)", episodes: 48, watched: 48, status: "Completed" },
-                    { name: "Bungo Stray Dogs (S1-S2)", episodes: 24, watched: 24, status: "Completed" },
-                    { name: "One Piece (through Egghead)", episodes: 1155, watched: 1155, status: "Completed" },
-                    { name: "Vinland Saga", episodes: 48, watched: 48, status: "Completed" },
-                    { name: "Dororo", episodes: 24, watched: 24, status: "Completed" },
-                    { name: "Record of Ragnarok (through S2)", episodes: 27, watched: 27, status: "Completed" },
-                    { name: "I'm Quitting Heroing", episodes: 12, watched: 12, status: "Completed" },
-                    { name: "Blue Lock", episodes: 38, watched: 38, status: "Completed" },
-                    { name: "Terror in Resonance", episodes: 11, watched: 11, status: "Completed" },
-                    { name: "The Rising of the Shield Hero (through S3)", episodes: 50, watched: 50, status: "Completed" },
-                    { name: "Grand Blue", episodes: 24, watched: 24, status: "Completed" },
-                    { name: "Link Click (through S2)", episodes: 23, watched: 23, status: "Completed" },
-                    { name: "The Dreaming Boy Is a Realist", episodes: 12, watched: 12, status: "Completed" },
-                    { name: "Hell's Paradise (S1)", episodes: 13, watched: 13, status: "Completed" },
-                    { name: "Masamune-kun's Revenge", episodes: 24, watched: 24, status: "Completed" },
-                    { name: "Redo of Healer", episodes: 12, watched: 12, status: "Completed" },
-                    { name: "The Millionaire Detective - Balance: UNLIMITED", episodes: 11, watched: 11, status: "Completed" },
-                    { name: "Mashle", episodes: 24, watched: 24, status: "Completed" },
-                    { name: "The Kingdoms of Ruin", episodes: 12, watched: 12, status: "Completed" },
-                    { name: "SPY x FAMILY", episodes: 50, watched: 50, status: "Completed" },
-                    { name: "Solo Leveling", episodes: 25, watched: 25, status: "Completed" },
-                    { name: "Kaiju No. 8 (S1)", episodes: 23, watched: 23, status: "Completed" },
-                    { name: "Ninja Kamui", episodes: 13, watched: 13, status: "Completed" },
-                    { name: "Wind Breaker (S1)", episodes: 13, watched: 13, status: "Completed" },
-                    { name: "My Teen Romantic Comedy SNAFU", episodes: 38, watched: 38, status: "Completed" },
-                    { name: "Hajime no Ippo (TV)", episodes: 127, watched: 127, status: "Completed" },
-                    { name: "Mushoku Tensei", episodes: 48, watched: 48, status: "Completed" },
-                    { name: "Erased", episodes: 12, watched: 12, status: "Completed" },
-                    { name: "The Promised Neverland", episodes: 23, watched: 23, status: "Completed" },
-                    { name: "Re:Zero (through S2)", episodes: 50, watched: 50, status: "Completed" },
-                    { name: "Mayonaka no Occult Koumuin", episodes: 12, watched: 12, status: "Completed" },
-                    { name: "Hunter x Hunter (2011)", episodes: 148, watched: 148, status: "Completed" },
-                    { name: "Plunderer", episodes: 24, watched: 24, status: "Completed" },
-                    { name: "Assassination Classroom", episodes: 47, watched: 47, status: "Completed" },
-                    { name: "Dr. Stone", episodes: 94, watched: 94, status: "Completed" },
-                    { name: "Fairy Tail + 100 Years Quest", episodes: 353, watched: 353, status: "Completed" },
-                    { name: "The Seven Deadly Sins", episodes: 100, watched: 100, status: "Completed" },
-                    { name: "Barakamon", episodes: 12, watched: 12, status: "Completed" },
-                    { name: "Demon Slayer: Infinity Castle", type: "Movie", episodes: 1, watched: 1, status: "Completed" },
-                ];
+                // Brand-new device: start empty. Sync pulls your list from the server.
+                return [];
             }
 
             return JSON.parse(saved);
@@ -1751,7 +1747,10 @@
                     <div class="greeting-overlay"></div>
                     <div class="greeting-top">
                         <span class="app-name">▶ Anime Tracker</span>
-                        <button class="icon-btn" onclick="cycleTheme()" title="Change theme">🎨</button>
+                        <div class="greeting-actions">
+                            ${syncPillHtml()}
+                            <button class="icon-btn" onclick="cycleTheme()" title="Change theme">🎨</button>
+                        </div>
                     </div>
                     <div class="greeting-content">
                         <h1>Welcome back,<br>${USER_NAME}!</h1>
@@ -2254,10 +2253,17 @@
                 }
 
                 statusText.textContent = "Loading anime info... " + missing.length + " left";
-                const anime = missing[0];
+                const target = missing[0];
 
                 try {
-                    const info = await fetchAnimeInfo(cleanName(anime.name), isMovie(anime));
+                    const info = await fetchAnimeInfo(cleanName(target.name), isMovie(target));
+
+                    // A sync may have replaced the list while we waited:
+                    // find the anime again by id (like READ TABLE ... WITH KEY).
+                    const anime = findAnimeById(target.id);
+                    if (anime === undefined) {
+                        continue;   // deleted meanwhile
+                    }
 
                     if (info === null) {
                         if (anime.poster === undefined) {
@@ -2291,7 +2297,7 @@
                     renderList();
                     failures = 0;
                 } catch (error) {
-                    console.log("Info failed for " + anime.name, error);
+                    console.log("Info failed for " + target.name, error);
                     failures = failures + 1;
 
                     if (failures >= 3) {
@@ -2311,18 +2317,23 @@
         }
 
         async function fixPoster(index) {
-            const anime = animeList[index];
-            const query = prompt("Search AniList for the right anime:", cleanName(anime.name));
+            const target = animeList[index];
+            const query = prompt("Search AniList for the right anime:", cleanName(target.name));
 
             if (!query) {
                 return;
             }
 
             try {
-                const info = await fetchAnimeInfo(query, isMovie(anime));
+                const info = await fetchAnimeInfo(query, isMovie(target));
 
                 if (info === null) {
                     alert("No anime found for: " + query);
+                    return;
+                }
+
+                const anime = findAnimeById(target.id);   // list may have been re-synced meanwhile
+                if (anime === undefined) {
                     return;
                 }
 
@@ -2484,6 +2495,7 @@
             }
 
             deletedItems[anime.id] = Date.now();   // tombstone, so sync knows it was deleted
+            noteUserChange();
             animeList.splice(editingIndex, 1);
             saveData();
             closeEdit();
@@ -2674,7 +2686,7 @@
             const reader = new FileReader();
 
             reader.onload = function () {
-                if (!confirm("Replace all your current anime with this backup?")) {
+                if (!confirm("Add the anime from this backup to your list?\n\nNothing gets deleted. Anime you already have keep their latest progress.")) {
                     event.target.value = "";
                     return;
                 }
@@ -2687,13 +2699,23 @@
                         return;
                     }
 
-                    animeList = data;
-                    migrateData(animeList);   // old backups have no id/sortKey yet
-                    sortList();
+                    // Merge, don't replace: with sync, anything "removed" by a
+                    // replace would just come back from the server anyway.
+                    // Current list = "server" side, so it wins ties (old
+                    // backups have updatedAt 0) and keeps your latest progress.
+                    migrateData(data);   // old backups have no id/sortKey yet
+                    const countBefore = animeList.length;
+                    const merged = AnimeSync.mergeData(
+                        { items: animeList, deleted: deletedItems },
+                        { items: data, deleted: {} }
+                    );
+                    animeList = merged.items;
+                    deletedItems = merged.deleted;
+                    noteUserChange();
                     saveData();
                     renderList();
                     loadAnimeInfo();
-                    alert("Backup imported: " + data.length + " anime");
+                    alert("Backup imported: " + (animeList.length - countBefore) + " new anime added");
                 } catch (error) {
                     alert("Could not read this file.");
                 }
@@ -2704,9 +2726,257 @@
             reader.readAsText(file);
         });
 
+        /* ---------- Cloud sync ---------- */
+        //
+        // localStorage stays the working copy: the app works fully offline.
+        // A sync = send our whole list to /api/sync -> the server MERGES it with
+        // what it has and replies with the merged list -> we merge that reply
+        // with our list again (in case you pressed +1 while waiting).
+        //
+        // When: on app open, when the internet comes back, when you return to
+        // the app, and 3 seconds after a change (5 quick +1s = one sync).
+        // If anything fails, local data is kept and we retry later.
+
+        const SYNC_URL = "/api/sync";
+        const PASS_KEY = "syncPassphrase";   // per device, never synced
+        const LAST_SYNC_KEY = "lastSyncAt";  // per device, never synced
+        const SYNC_DELAY_MS = 3000;
+        const RETRY_DELAY_MS = 60000;
+
+        const SYNC_LABELS = {
+            "synced": "Synced",
+            "syncing": "Syncing…",
+            "offline": "Offline",
+            "needs-passphrase": "Needs passphrase",
+            "locked": "Locked",
+            "error": "Sync error"
+        };
+
+        let syncState = "synced";
+        let syncInFlight = false;
+        let syncAgain = false;
+        let syncTimer = null;
+        let retryTimer = null;
+        let localChangeCount = 0;
+
+        function getPassphrase() {
+            return localStorage.getItem(PASS_KEY);
+        }
+
+        function findAnimeById(id) {
+            return animeList.find(function (anime) {
+                return anime.id === id;
+            });
+        }
+
+        // Called for every real user edit (via touch, delete, import).
+        function noteUserChange() {
+            localChangeCount = localChangeCount + 1;
+            scheduleSync();
+        }
+
+        // Debounce: every new change restarts the 3-second timer.
+        function scheduleSync() {
+            clearTimeout(syncTimer);
+            syncTimer = setTimeout(syncNow, SYNC_DELAY_MS);
+        }
+
+        async function syncNow() {
+            clearTimeout(syncTimer);
+            clearTimeout(retryTimer);
+
+            const passphrase = getPassphrase();
+            if (!passphrase) {
+                setSyncState("needs-passphrase");
+                return;
+            }
+            if (!navigator.onLine) {
+                setSyncState("offline");
+                return;
+            }
+            if (syncInFlight) {
+                syncAgain = true;   // one is already running; go again after it
+                return;
+            }
+
+            syncInFlight = true;
+            setSyncState("syncing");
+            const changesAtStart = localChangeCount;
+
+            try {
+                const response = await fetch(SYNC_URL, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Sync-Passphrase": encodeURIComponent(passphrase)
+                    },
+                    body: JSON.stringify({ items: animeList, deleted: deletedItems }),
+                    cache: "no-store"
+                });
+
+                if (response.status === 401) {
+                    // Forget a wrong passphrase right away, so we don't keep
+                    // sending it and lock ourselves out.
+                    localStorage.removeItem(PASS_KEY);
+                    setSyncState("needs-passphrase");
+                    showToast("Wrong sync passphrase");
+                    return;
+                }
+
+                if (response.status === 429) {
+                    setSyncState("locked");
+                    return;
+                }
+
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status);
+                }
+
+                const reply = await response.json();
+                if (!reply || !Array.isArray(reply.items) || !reply.deleted || typeof reply.deleted !== "object") {
+                    throw new Error("Unexpected reply from server");
+                }
+
+                applyServerData(reply);
+                localStorage.setItem(LAST_SYNC_KEY, String(Date.now()));
+                setSyncState("synced");
+
+                if (localChangeCount !== changesAtStart) {
+                    scheduleSync();   // you changed something while we were syncing
+                }
+            } catch (error) {
+                // Never touch local data on failure. Just retry later.
+                console.log("Sync failed", error);
+                setSyncState(navigator.onLine ? "error" : "offline");
+                retryTimer = setTimeout(syncNow, RETRY_DELAY_MS);
+            } finally {
+                syncInFlight = false;
+                if (syncAgain) {
+                    syncAgain = false;
+                    scheduleSync();
+                }
+            }
+        }
+
+        function applyServerData(reply) {
+            // If the edit popup is open, remember WHICH anime it is (by id),
+            // because its index can change after the merge.
+            let editingId = null;
+            if (editingIndex !== -1 && animeList[editingIndex]) {
+                editingId = animeList[editingIndex].id;
+            }
+
+            const merged = AnimeSync.mergeData(reply, { items: animeList, deleted: deletedItems });
+            animeList = merged.items;
+            deletedItems = merged.deleted;
+            saveData();
+
+            if (editingId !== null) {
+                editingIndex = animeList.findIndex(function (anime) {
+                    return anime.id === editingId;
+                });
+                if (editingIndex === -1) {
+                    closeEdit();
+                    showToast("That anime was deleted on another device");
+                }
+            }
+
+            renderList();
+            loadAnimeInfo();
+        }
+
+        /* ---------- Sync status (pill + Settings) ---------- */
+
+        function setSyncState(state) {
+            syncState = state;
+            renderSyncStatus();
+        }
+
+        function syncPillHtml() {
+            return `<button id="sync-pill" class="sync-pill ${syncState}" onclick="scrollToSection('settings')" title="Sync status">`
+                + `<span class="sync-dot"></span>${SYNC_LABELS[syncState]}</button>`;
+        }
+
+        function lastSyncText() {
+            const last = Number(localStorage.getItem(LAST_SYNC_KEY));
+            if (!last) {
+                return "never";
+            }
+            return new Date(last).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+        }
+
+        function renderSyncStatus() {
+            const pill = document.getElementById("sync-pill");
+            if (pill) {
+                pill.outerHTML = syncPillHtml();
+            }
+
+            const texts = {
+                "synced": "Synced. Last sync: " + lastSyncText() + ".",
+                "syncing": "Syncing…",
+                "offline": "You're offline. Changes are saved on this device and sync when you're back online.",
+                "needs-passphrase": "Enter your sync passphrase to sync this device.",
+                "locked": "Too many wrong passphrases today. Sync is locked until tomorrow (midnight UTC).",
+                "error": "Couldn't reach the sync server. Your data is safe on this device; retrying in a minute."
+            };
+            document.getElementById("sync-text").textContent = texts[syncState];
+
+            const hasPass = Boolean(getPassphrase());
+            document.getElementById("sync-pass-row").style.display = hasPass ? "none" : "";
+            document.getElementById("sync-actions").style.display = hasPass ? "" : "none";
+        }
+
+        function savePassphrase() {
+            const input = document.getElementById("sync-pass-input");
+            const passphrase = input.value.trim();
+            if (passphrase === "") {
+                return;
+            }
+            localStorage.setItem(PASS_KEY, passphrase);
+            input.value = "";
+            syncNow();
+        }
+
+        function forgetPassphrase() {
+            if (!confirm("Forget the sync passphrase on this device?\n\nYour anime stay on this device. Sync stops until you enter it again.")) {
+                return;
+            }
+            localStorage.removeItem(PASS_KEY);
+            setSyncState("needs-passphrase");
+        }
+
+        document.getElementById("sync-pass-input").addEventListener("keydown", function (event) {
+            if (event.key === "Enter") {
+                savePassphrase();
+            }
+        });
+
+        window.addEventListener("online", syncNow);
+        window.addEventListener("offline", function () {
+            setSyncState("offline");
+        });
+
+        // Coming back to the app (switching tabs/apps): pull the other device's
+        // changes, at most once every 30 seconds.
+        document.addEventListener("visibilitychange", function () {
+            const last = Number(localStorage.getItem(LAST_SYNC_KEY)) || 0;
+            if (document.visibilityState === "visible" && Date.now() - last > 30000) {
+                syncNow();
+            }
+        });
+
         /* ---------- Start ---------- */
+        if (!getPassphrase()) {
+            syncState = "needs-passphrase";
+        } else if (!navigator.onLine) {
+            syncState = "offline";
+        } else {
+            syncState = "syncing";
+        }
         renderList();
+        renderSyncStatus();
         loadAnimeInfo();
+        syncNow();
     </script>
 </body>
 
