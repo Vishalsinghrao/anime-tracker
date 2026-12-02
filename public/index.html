@@ -1321,6 +1321,7 @@
     <div id="toast" class="toast"></div>
     <div id="celebration" class="celebration" onclick="closeCelebration()"></div>
 
+    <script src="sync-core.js"></script>
     <script>
         const USER_NAME = "Vishal";
         const DEFAULT_MINUTES_PER_EPISODE = 24;
@@ -1476,11 +1477,56 @@
         /* ---------- Storage ---------- */
 
         const STORAGE_KEY = "animeList";
+        const DELETED_KEY = "deletedItems";   // { [id]: deletedAtTimestamp } — "tombstones" for sync
         const VIEW_KEY = "completedView";
 
         function saveData() {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(animeList));
+            localStorage.setItem(DELETED_KEY, JSON.stringify(deletedItems));
         }
+
+        function loadDeleted() {
+            const saved = localStorage.getItem(DELETED_KEY);
+            if (saved === null) {
+                return {};
+            }
+            return JSON.parse(saved);
+        }
+
+        // A unique id for each anime. randomUUID needs https or localhost,
+        // so there's a simple fallback just in case.
+        function makeId() {
+            if (window.crypto && crypto.randomUUID) {
+                return crypto.randomUUID();
+            }
+            return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+        }
+
+        // Call this ONLY for real user edits (add, +1, save, delete, change poster).
+        // Background AniList info loading must NOT call it.
+        function touch(anime) {
+            anime.updatedAt = Date.now();
+        }
+
+        // Keep the array itself in sortKey order, so the index-based buttons
+        // (onclick="addEpisode(5)") always point at what's on screen.
+        function sortList() {
+            animeList.sort(function (a, b) {
+                return a.sortKey - b.sortKey;
+            });
+        }
+
+        // Used when an anime becomes Completed: the newest sortKey puts it
+        // at the bottom of the Completed section.
+        function moveToBottom(anime) {
+            anime.sortKey = Date.now();
+            sortList();
+        }
+
+        // Gives old anime (made before sync) an id built from type + name,
+        // plus updatedAt = 0 and sortKey = position. Lives in sync-core.js
+        // so the browser, the server and the tests all use the same code.
+        const migrateData = AnimeSync.migrateData;
 
         function loadData() {
             const saved = localStorage.getItem(STORAGE_KEY);
@@ -1567,6 +1613,11 @@
         }
 
         let animeList = loadData();
+        let deletedItems = loadDeleted();
+        migrateData(animeList);
+        sortList();
+        saveData();   // save right away so the new ids stay the same after a refresh
+
         let firstRender = true;
         let infoLoading = false;
         let editingIndex = -1;
@@ -2285,6 +2336,7 @@
                 anime.banner = info.banner;
                 anime.color = info.color;
                 anime.score = info.score;
+                touch(anime);   // you picked this poster yourself = real edit
 
                 saveData();
                 renderList();
@@ -2414,10 +2466,10 @@
             anime.watched = watched;
             anime.status = status;
             anime.minutesPerEpisode = minutesPerEpisode;
+            touch(anime);
 
             if (!wasCompleted && status === "Completed") {
-                animeList.splice(editingIndex, 1);
-                animeList.push(anime);
+                moveToBottom(anime);
             }
 
             saveData();
@@ -2433,6 +2485,7 @@
                 return;
             }
 
+            deletedItems[anime.id] = Date.now();   // tombstone, so sync knows it was deleted
             animeList.splice(editingIndex, 1);
             saveData();
             closeEdit();
@@ -2530,6 +2583,7 @@
             }
 
             anime.watched = anime.watched + 1;
+            touch(anime);
 
             if (anime.status === "Plan to Watch") {
                 anime.status = "Watching";
@@ -2538,8 +2592,7 @@
             let justCompleted = false;
             if (anime.watched === anime.episodes) {
                 anime.status = "Completed";
-                animeList.splice(index, 1);
-                animeList.push(anime);
+                moveToBottom(anime);
                 justCompleted = true;
             }
 
@@ -2575,7 +2628,17 @@
                 watched = episodes;
             }
 
-            animeList.push({ name: name, type: type, episodes: episodes, watched: watched, status: status });
+            const anime = {
+                id: makeId(),
+                name: name,
+                type: type,
+                episodes: episodes,
+                watched: watched,
+                status: status,
+                sortKey: Date.now()   // newest = biggest number = bottom of its section
+            };
+            touch(anime);
+            animeList.push(anime);
             saveData();
             renderList();
             loadAnimeInfo();
@@ -2627,6 +2690,8 @@
                     }
 
                     animeList = data;
+                    migrateData(animeList);   // old backups have no id/sortKey yet
+                    sortList();
                     saveData();
                     renderList();
                     loadAnimeInfo();

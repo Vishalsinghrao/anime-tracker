@@ -1,0 +1,4 @@
+[build]
+  # Only this folder is published to the website.
+  # Everything else (.env, netlify.toml, package.json, backups/, notes) is never served.
+  publish = "public"

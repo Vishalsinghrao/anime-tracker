@@ -1,0 +1,11 @@
+# Local Netlify folder
+.netlify
+
+# Node packages (reinstalled with npm install)
+node_modules
+
+# Secrets / local test passphrase — never commit
+.env
+
+# Exported backups (anime-backup.json etc.) — keep them here, never in git
+backups/
