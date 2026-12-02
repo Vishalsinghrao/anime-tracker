@@ -9,3 +9,9 @@ node_modules
 
 # Exported backups (anime-backup.json etc.) — keep them here, never in git
 backups/
+
+# Android app signing key — never commit; keep it (and its password) backed up
+# somewhere safe outside this repo. Losing it means you can't update the app.
+*.jks
+*.keystore
+keystore.properties

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<!-- Shown by the Android app when it can't reach https://vii-anime.netlify.app
+     (errorPath in capacitor.config.json). No offline caching yet (that's
+     Phase 5d) -- for now this just says the app needs the internet. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Anime Tracker</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      box-sizing: border-box;
+      background: #0d0b1a;
+      color: #f5f5ff;
+      font-family: system-ui, sans-serif;
+      text-align: center;
+    }
+    h1 { font-size: 1.3rem; margin: 0 0 8px; }
+    p { color: #a09cc0; margin: 0 0 22px; line-height: 1.5; }
+    button {
+      padding: 12px 28px;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #8b5cf6, #ec4899);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>📡 No connection</h1>
+    <p>Anime Tracker needs the internet to open right now.</p>
+    <button type="button" id="retry">Try again</button>
+  </main>
+  <script>
+    const SITE = "https://vii-anime.netlify.app/";
+    document.getElementById("retry").addEventListener("click", function () {
+      location.href = SITE;
+    });
+    window.addEventListener("online", function () {
+      location.href = SITE;
+    });
+  </script>
+</body>
+</html>

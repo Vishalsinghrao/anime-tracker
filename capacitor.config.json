@@ -1,0 +1,14 @@
+{
+	"appId": "com.vishal.animetracker",
+	"appName": "Anime Tracker",
+	"webDir": ".native/web",
+	"server": {
+		"url": "https://vii-anime.netlify.app",
+		"errorPath": "offline.html"
+	},
+	"android": {
+		"path": ".native/android",
+		"webContentsDebuggingEnabled": true
+	},
+	"loggingBehavior": "production"
+}
