@@ -78,6 +78,27 @@
             --hero-overlay: linear-gradient(90deg, rgba(248, 243, 232, 0.96) 0%, rgba(248, 243, 232, 0.65) 60%, rgba(248, 243, 232, 0.15) 100%);
         }
 
+        html[data-theme="manga-dark"] {
+            --bg: #141210;
+            --surface: #211e1a;
+            --surface-solid: #211e1a;
+            --border: #f0e6d2;
+            --panel-border: 3px solid #f0e6d2;
+            --text: #f0e6d2;
+            --muted: #a89f8c;
+            --accent: #d62828;
+            --accent-2: #111111;
+            --on-accent: #ffffff;
+            --btn-bg: #d62828;
+            --bar: #d62828;
+            --radius: 6px;
+            --shadow: 5px 5px 0 #f0e6d2;
+            --heading-font: "Bangers", Impact, "Arial Black", sans-serif;
+            --glow1: transparent;
+            --glow2: transparent;
+            --hero-overlay: linear-gradient(90deg, rgba(33, 30, 26, 0.96) 0%, rgba(33, 30, 26, 0.65) 60%, rgba(33, 30, 26, 0.15) 100%);
+        }
+
         /* ================= BASE ================= */
         * {
             box-sizing: border-box;
@@ -89,6 +110,11 @@
 
         html[data-theme="manga"] {
             background-image: radial-gradient(rgba(0, 0, 0, 0.13) 1px, transparent 1.3px);
+            background-size: 7px 7px;
+        }
+
+        html[data-theme="manga-dark"] {
+            background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.3px);
             background-size: 7px 7px;
         }
 
@@ -185,9 +211,10 @@
             border-radius: 999px;
         }
 
-        html[data-theme="manga"] button {
-            border: 2px solid #111;
-            box-shadow: 3px 3px 0 #111;
+        html[data-theme="manga"] button,
+        html[data-theme="manga-dark"] button {
+            border: 2px solid var(--border);
+            box-shadow: 3px 3px 0 var(--border);
         }
 
         .btn-ghost,
@@ -208,6 +235,11 @@
         html[data-theme="manga"] .btn-danger {
             color: #b91c1c;
             background: #fff;
+        }
+
+        html[data-theme="manga-dark"] .btn-danger {
+            color: #ff6b6b;
+            background: var(--surface-solid);
         }
 
         .icon-btn {
@@ -250,11 +282,13 @@
             opacity: 0.6;
         }
 
-        html[data-theme="manga"] .greeting-bg {
+        html[data-theme="manga"] .greeting-bg,
+        html[data-theme="manga-dark"] .greeting-bg {
             filter: grayscale(1) contrast(1.3);
         }
 
-        html[data-theme="manga"] .greeting-bg.blurred {
+        html[data-theme="manga"] .greeting-bg.blurred,
+        html[data-theme="manga-dark"] .greeting-bg.blurred {
             filter: grayscale(1) blur(20px);
         }
 
@@ -293,7 +327,8 @@
             color: var(--text);
         }
 
-        html[data-theme="manga"] .greeting h1 {
+        html[data-theme="manga"] .greeting h1,
+        html[data-theme="manga-dark"] .greeting h1 {
             font-size: 42px;
             letter-spacing: 1px;
             transform: rotate(-3deg);
@@ -340,7 +375,8 @@
             color: var(--muted);
         }
 
-        html[data-theme="manga"] .stat {
+        html[data-theme="manga"] .stat,
+        html[data-theme="manga-dark"] .stat {
             text-align: center;
         }
 
@@ -350,7 +386,14 @@
             background: #111;
         }
 
-        html[data-theme="manga"] .stat-num {
+        html[data-theme="manga-dark"] .stat-icon {
+            margin: 0 auto 6px;
+            color: var(--bg);
+            background: var(--border);
+        }
+
+        html[data-theme="manga"] .stat-num,
+        html[data-theme="manga-dark"] .stat-num {
             font-size: 34px;
             font-weight: 400;
             letter-spacing: 1px;
@@ -370,7 +413,8 @@
             font-size: 19px;
         }
 
-        html[data-theme="manga"] .section-head h2 {
+        html[data-theme="manga"] .section-head h2,
+        html[data-theme="manga-dark"] .section-head h2 {
             font-size: 28px;
             font-weight: 400;
             letter-spacing: 1px;
@@ -402,8 +446,9 @@
             border-radius: calc(var(--radius) - 4px);
         }
 
-        html[data-theme="manga"] .continue-img {
-            border: 2px solid #111;
+        html[data-theme="manga"] .continue-img,
+        html[data-theme="manga-dark"] .continue-img {
+            border: 2px solid var(--border);
         }
 
         .continue-info {
@@ -459,7 +504,8 @@
             font-weight: 800;
         }
 
-        html[data-theme="manga"] .genre-top h3 {
+        html[data-theme="manga"] .genre-top h3,
+        html[data-theme="manga-dark"] .genre-top h3 {
             font-weight: 400;
             font-size: 30px;
             letter-spacing: 1px;
@@ -481,8 +527,9 @@
             border-radius: 50%;
         }
 
-        html[data-theme="manga"] .donut {
-            border: 3px solid #111;
+        html[data-theme="manga"] .donut,
+        html[data-theme="manga-dark"] .donut {
+            border: 3px solid var(--border);
         }
 
         .donut span {
@@ -517,8 +564,9 @@
             border-radius: 50%;
         }
 
-        html[data-theme="manga"] .legend-dot {
-            border: 1.5px solid #111;
+        html[data-theme="manga"] .legend-dot,
+        html[data-theme="manga-dark"] .legend-dot {
+            border: 1.5px solid var(--border);
         }
 
         .legend-name {
@@ -573,6 +621,16 @@
             border: 2px solid #111;
         }
 
+        html[data-theme="manga-dark"] .form input,
+        html[data-theme="manga-dark"] .form select,
+        html[data-theme="manga-dark"] .search,
+        html[data-theme="manga-dark"] dialog input,
+        html[data-theme="manga-dark"] dialog select {
+            color: var(--text);
+            background: var(--surface);
+            border: 2px solid var(--border);
+        }
+
         select option {
             background: var(--surface-solid);
             color: var(--text);
@@ -602,9 +660,10 @@
             border-color: transparent;
         }
 
-        html[data-theme="manga"] .tab {
-            border: 2px solid #111;
-            box-shadow: 2px 2px 0 #111;
+        html[data-theme="manga"] .tab,
+        html[data-theme="manga-dark"] .tab {
+            border: 2px solid var(--border);
+            box-shadow: 2px 2px 0 var(--border);
         }
 
         .tab-count {
@@ -726,6 +785,11 @@
         html[data-theme="manga"] .search-result:hover,
         html[data-theme="manga"] .search-result.active {
             background: #f0e9d8;
+        }
+
+        html[data-theme="manga-dark"] .search-result:hover,
+        html[data-theme="manga-dark"] .search-result.active {
+            background: rgba(240, 230, 210, 0.12);
         }
 
         /* ================= ANIME WRAPPED ================= */
@@ -921,12 +985,13 @@
             color: var(--muted);
         }
 
-        html[data-theme="manga"] .section-title {
+        html[data-theme="manga"] .section-title,
+        html[data-theme="manga-dark"] .section-title {
             font-family: var(--heading-font);
             font-size: 20px;
             font-weight: 400;
             letter-spacing: 1px;
-            color: #111;
+            color: var(--text);
         }
 
         /* ================= LIBRARY CARDS ================= */
@@ -944,9 +1009,10 @@
             border-color: color-mix(in srgb, var(--anime-color, var(--accent)) 35%, transparent);
         }
 
-        html[data-theme="manga"] .card:hover {
+        html[data-theme="manga"] .card:hover,
+        html[data-theme="manga-dark"] .card:hover {
             transform: translate(-2px, -2px);
-            box-shadow: 7px 7px 0 #111;
+            box-shadow: 7px 7px 0 var(--border);
         }
 
         .pop-in {
@@ -980,8 +1046,9 @@
             box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
         }
 
-        html[data-theme="manga"] .poster {
-            border: 2px solid #111;
+        html[data-theme="manga"] .poster,
+        html[data-theme="manga-dark"] .poster {
+            border: 2px solid var(--border);
             box-shadow: none;
         }
 
@@ -1054,10 +1121,17 @@
             border: 2px solid #111;
         }
 
-        html[data-theme="manga"] .chip.score {
+        html[data-theme="manga-dark"] .chip {
+            color: var(--text);
+            background: var(--surface);
+            border: 2px solid var(--border);
+        }
+
+        html[data-theme="manga"] .chip.score,
+        html[data-theme="manga-dark"] .chip.score {
             color: #fff;
             background: #d62828;
-            border-color: #111;
+            border-color: var(--border);
         }
 
         /* ================= GALLERY ================= */
@@ -1093,10 +1167,11 @@
             box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
         }
 
-        html[data-theme="manga"] .shelf-poster {
-            border: 3px solid #111;
+        html[data-theme="manga"] .shelf-poster,
+        html[data-theme="manga-dark"] .shelf-poster {
+            border: 3px solid var(--border);
             border-radius: 6px;
-            box-shadow: 4px 4px 0 #111;
+            box-shadow: 4px 4px 0 var(--border);
         }
 
         .shelf-poster.placeholder {
@@ -1119,10 +1194,11 @@
             border-radius: 50%;
         }
 
-        html[data-theme="manga"] .shelf-check {
+        html[data-theme="manga"] .shelf-check,
+        html[data-theme="manga-dark"] .shelf-check {
             color: #fff;
             background: #d62828;
-            border: 2px solid #111;
+            border: 2px solid var(--border);
         }
 
         .shelf-score {
@@ -1189,6 +1265,11 @@
             border: 2px solid #111;
         }
 
+        html[data-theme="manga-dark"] .status {
+            background: var(--surface-solid);
+            border: 2px solid var(--border);
+        }
+
         html[data-theme="manga"] .status.completed {
             color: #15803d;
         }
@@ -1209,6 +1290,12 @@
             height: 10px;
             background: #fff;
             border: 2px solid #111;
+        }
+
+        html[data-theme="manga-dark"] .bar {
+            height: 10px;
+            background: var(--surface-solid);
+            border: 2px solid var(--border);
         }
 
         .fill {
@@ -1250,40 +1337,8 @@
             color: var(--muted);
         }
 
-        .theme-picker {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 10px;
-            margin-bottom: 18px;
-        }
-
-        .theme-option {
-            padding: 12px 8px;
-            font-size: 13px;
-            color: var(--text);
-            background: var(--surface);
-            border: 1px solid var(--border);
-            box-shadow: none;
-        }
-
-        .theme-option.active {
-            outline: 2px solid var(--accent);
-            outline-offset: 2px;
-        }
-
-        .swatches {
-            display: flex;
-            justify-content: center;
-            gap: 4px;
-            margin-bottom: 6px;
-        }
-
-        .swatches i {
-            display: block;
-            width: 14px;
-            height: 14px;
-            border: 1px solid rgba(127, 127, 127, 0.5);
-            border-radius: 50%;
+        .hidden {
+            display: none;
         }
 
         /* ================= SYNC STATUS ================= */
@@ -1356,9 +1411,10 @@
             border-radius: 18px;
         }
 
-        html[data-theme="manga"] dialog {
+        html[data-theme="manga"] dialog,
+        html[data-theme="manga-dark"] dialog {
             border-radius: 6px;
-            box-shadow: 6px 6px 0 #111;
+            box-shadow: 6px 6px 0 var(--border);
         }
 
         dialog::backdrop {
@@ -1439,9 +1495,10 @@
             pointer-events: none;
         }
 
-        html[data-theme="manga"] .toast {
-            border: 2px solid #111;
-            box-shadow: 3px 3px 0 #111;
+        html[data-theme="manga"] .toast,
+        html[data-theme="manga-dark"] .toast {
+            border: 2px solid var(--border);
+            box-shadow: 3px 3px 0 var(--border);
         }
 
         .toast.show {
@@ -1507,10 +1564,11 @@
             box-shadow: 0 0 40px color-mix(in srgb, var(--anime-color, var(--accent)) 60%, transparent);
         }
 
-        html[data-theme="manga"] .celebrate-poster {
-            border-color: #111;
+        html[data-theme="manga"] .celebrate-poster,
+        html[data-theme="manga-dark"] .celebrate-poster {
+            border-color: var(--border);
             border-radius: 6px;
-            box-shadow: 6px 6px 0 #111;
+            box-shadow: 6px 6px 0 var(--border);
         }
 
         .celebrate-card h2 {
@@ -1607,18 +1665,18 @@
             <h2>Settings</h2>
         </div>
         <div class="panel settings-panel">
-            <p class="settings-label">Theme</p>
-            <div id="theme-picker" class="theme-picker"></div>
-            <p class="settings-label">Sync</p>
-            <p id="sync-text" class="info sync-text"></p>
-            <div id="sync-pass-row" class="form">
-                <input id="sync-pass-input" type="password" placeholder="Sync passphrase"
-                    autocomplete="current-password">
-                <button onclick="savePassphrase()">Save</button>
-            </div>
-            <div id="sync-actions" class="form" style="margin-bottom: 18px;">
-                <button class="btn-ghost" onclick="syncNow()">Sync now</button>
-                <button class="btn-ghost" onclick="forgetPassphrase()">Forget passphrase</button>
+            <div id="sync-section" class="hidden">
+                <p class="settings-label">Sync</p>
+                <p id="sync-text" class="info sync-text"></p>
+                <div id="sync-pass-row" class="form">
+                    <input id="sync-pass-input" type="password" placeholder="Sync passphrase"
+                        autocomplete="current-password">
+                    <button onclick="savePassphrase()">Save</button>
+                </div>
+                <div id="sync-actions" class="form" style="margin-bottom: 18px;">
+                    <button class="btn-ghost" onclick="syncNow()">Sync now</button>
+                    <button class="btn-ghost" onclick="forgetPassphrase()">Forget passphrase</button>
+                </div>
             </div>
             <p class="settings-label">Backup</p>
             <div class="form" style="margin-bottom: 0;">
@@ -1691,20 +1749,23 @@
         /* ---------- Themes ---------- */
 
         const THEME_KEY = "theme";
-        const THEMES = ["spotify", "manga", "streaming"];
+        const THEMES = ["spotify", "manga", "manga-dark", "streaming"];
         const THEME_INFO = {
             spotify: { label: "Spotify", swatches: ["#1db954", "#121212", "#ffffff"] },
             manga: { label: "Manga", swatches: ["#d62828", "#111111", "#f8f3e8"] },
+            "manga-dark": { label: "Manga Dark", swatches: ["#d62828", "#f0e6d2", "#141210"] },
             streaming: { label: "Streaming", swatches: ["#8b5cf6", "#ec4899", "#0d0b1a"] }
         };
         const GREETING_TEXT = {
             spotify: "Keep watching, reach new heights.",
             manga: "Your next chapter awaits!",
+            "manga-dark": "Your next chapter awaits!",
             streaming: "Ready for your next adventure?"
         };
         const GENRE_COLORS = {
             spotify: ["#1db954", "#1ed7b6", "#9be15d", "#5ad1e6", "#2f7d4f", "#555555"],
             manga: ["#d62828", "#111111", "#888888", "#f08080", "#444444", "#cccccc"],
+            "manga-dark": ["#d62828", "#f0e6d2", "#f08080", "#c9a876", "#8a8a8a", "#7a1f1f"],
             streaming: ["#8b5cf6", "#ec4899", "#22d3ee", "#f59e0b", "#22c55e", "#555555"]
         };
 
@@ -1725,31 +1786,6 @@
             const next = (THEMES.indexOf(currentTheme) + 1) % THEMES.length;
             setTheme(THEMES[next]);
             showToast("Theme: " + THEME_INFO[THEMES[next]].label);
-        }
-
-        function renderThemePicker() {
-            const picker = document.getElementById("theme-picker");
-            picker.innerHTML = "";
-
-            THEMES.forEach(function (theme) {
-                const button = document.createElement("button");
-                button.className = "theme-option";
-                if (theme === currentTheme) {
-                    button.classList.add("active");
-                }
-
-                let swatchHtml = "";
-                THEME_INFO[theme].swatches.forEach(function (color) {
-                    swatchHtml = swatchHtml + `<i style="background: ${color}"></i>`;
-                });
-
-                button.innerHTML = `<div class="swatches">${swatchHtml}</div>${THEME_INFO[theme].label}`;
-                button.onclick = function () {
-                    setTheme(theme);
-                };
-
-                picker.appendChild(button);
-            });
         }
 
         /* ---------- Time ---------- */
@@ -2769,7 +2805,6 @@
             renderLibrary();
             renderTabs();
             renderViewToggle();
-            renderThemePicker();
             firstRender = false;
         }
 
@@ -3591,10 +3626,20 @@
             "synced": "Synced",
             "syncing": "Syncing…",
             "offline": "Offline",
-            "needs-passphrase": "Needs passphrase",
+            "needs-passphrase": "Sync off · tap to set up",
             "locked": "Locked",
             "error": "Sync error"
         };
+
+        // Session-only: whether the Sync section in Settings is currently
+        // expanded. Reset to false on every reload — never saved.
+        let syncSectionRevealed = false;
+
+        function revealSyncSection() {
+            syncSectionRevealed = true;
+            document.getElementById("sync-section").classList.remove("hidden");
+            scrollToSection("settings");
+        }
 
         let syncState = "synced";
         let syncInFlight = false;
@@ -3738,7 +3783,7 @@
         }
 
         function syncPillHtml() {
-            return `<button id="sync-pill" class="sync-pill ${syncState}" onclick="scrollToSection('settings')" title="Sync status">`
+            return `<button id="sync-pill" class="sync-pill ${syncState}" onclick="revealSyncSection()" title="Sync status">`
                 + `<span class="sync-dot"></span>${SYNC_LABELS[syncState]}</button>`;
         }
 
@@ -3755,6 +3800,8 @@
             if (pill) {
                 pill.outerHTML = syncPillHtml();
             }
+
+            document.getElementById("sync-section").classList.toggle("hidden", !syncSectionRevealed);
 
             const texts = {
                 "synced": "Synced. Last sync: " + lastSyncText() + ".",
