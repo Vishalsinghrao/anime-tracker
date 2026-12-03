@@ -15,3 +15,6 @@ backups/
 *.jks
 *.keystore
 keystore.properties
+
+# Your own app icon/splash source picture: personal, stays on your machine only
+assets/
