@@ -116,6 +116,20 @@
         return normalizeName(a.name) === normalizeName(b.name) && getType(a) === getType(b);
     }
 
+    // watchDates = { "YYYY-MM-DD": episodesWatchedThatDay }. Combined by taking
+    // the MAX count per date from both copies, so history is never lost even
+    // when that copy's other fields lose on updatedAt.
+    function mergeWatchDates(a, b) {
+        const result = Object.assign({}, a || {});
+        Object.keys(b || {}).forEach(function (day) {
+            const value = Number(b[day]) || 0;
+            if (result[day] === undefined || value > result[day]) {
+                result[day] = value;
+            }
+        });
+        return result;
+    }
+
     // Two copies of the SAME anime (same id) -> one copy.
     //
     // RULE: the copy with the newer updatedAt wins.
@@ -141,6 +155,10 @@
                     result[field] = loser[field];
                 }
             });
+        }
+
+        if (winner.watchDates || loser.watchDates) {
+            result.watchDates = mergeWatchDates(winner.watchDates, loser.watchDates);
         }
 
         return result;
@@ -222,6 +240,7 @@
         migrateData: migrateData,
         mergeItem: mergeItem,
         mergeDeleted: mergeDeleted,
+        mergeWatchDates: mergeWatchDates,
         mergeData: mergeData,
         compareOrder: compareOrder
     };

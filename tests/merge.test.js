@@ -115,6 +115,21 @@ test("server merge then client merge give the same list (no flip-flop)", functio
     assert.deepEqual(onClient, onServer);
 });
 
+test("watchDates: combined by MAX per date, even though that copy loses on updatedAt", function () {
+    const server = { items: [anime("a", { watched: 5, updatedAt: 100, watchDates: { "2026-01-01": 2 } })], deleted: {} };
+    const local = { items: [anime("a", { watched: 3, updatedAt: 50, watchDates: { "2026-01-01": 5, "2026-01-02": 1 } })], deleted: {} };
+    const item = mergeData(server, local).items[0];
+    assert.equal(item.watched, 5);   // server wins on updatedAt
+    assert.deepEqual(item.watchDates, { "2026-01-01": 5, "2026-01-02": 1 });   // but dates still combined (max)
+});
+
+test("watchDates: old items without it keep working", function () {
+    const server = { items: [anime("a", { updatedAt: 0 })], deleted: {} };
+    const local = { items: [anime("a", { updatedAt: 999 })], deleted: {} };
+    const item = mergeData(server, local).items[0];
+    assert.equal(item.watchDates, undefined);
+});
+
 test("FIRST SYNC: laptop + phone old lists -> no duplicates, nothing lost", function () {
     const laptop = [
         { name: "Death Note", episodes: 37, watched: 37, status: "Completed" },
