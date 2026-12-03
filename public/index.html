@@ -2719,10 +2719,12 @@
             let anyShown = false;
 
             STATUS_ORDER.forEach(function (status) {
-                // On the "All" tab, Continue Watching (above) already shows these
-                // anime with their own +1 button — skip the duplicate group here.
-                // The dedicated "Watching" tab still shows it.
-                if (status === "Watching" && currentFilter === "All") {
+                // On the "All" tab with no search text, Continue Watching (above)
+                // already shows these anime with their own +1 button — skip the
+                // duplicate group here. But if you're searching, show everything
+                // (including Watching anime), and the dedicated "Watching" tab
+                // always shows it too.
+                if (status === "Watching" && currentFilter === "All" && searchText === "") {
                     return;
                 }
 
