@@ -1627,14 +1627,6 @@
                     Backup</button>
                 <input type="file" id="import-file" accept=".json" hidden>
             </div>
-            <div id="notify-settings" style="display: none;">
-                <p class="settings-label" style="margin-top: 18px;">Notifications</p>
-                <div class="form" style="margin-bottom: 4px;">
-                    <button id="notify-toggle" class="btn-ghost" style="width: 100%;"
-                        onclick="onNotifyToggleClick()"></button>
-                </div>
-                <p id="notify-note" class="info" style="display: none;"></p>
-            </div>
         </div>
     </section>
 
@@ -2727,6 +2719,13 @@
             let anyShown = false;
 
             STATUS_ORDER.forEach(function (status) {
+                // On the "All" tab, Continue Watching (above) already shows these
+                // anime with their own +1 button — skip the duplicate group here.
+                // The dedicated "Watching" tab still shows it.
+                if (status === "Watching" && currentFilter === "All") {
+                    return;
+                }
+
                 const items = [];
 
                 animeList.forEach(function (anime, index) {
@@ -2769,7 +2768,6 @@
             renderTabs();
             renderViewToggle();
             renderThemePicker();
-            renderNotifySettings();
             firstRender = false;
         }
 
@@ -3812,42 +3810,30 @@
 
         /* ---------- New episode notifications (Android app only) ---------- */
         //
-        // Website: isNativeApp() is false, so this whole feature does nothing
-        // and the Settings panel for it stays hidden. On the app: for anime
-        // you're Watching that's still airing, ask AniList when the next
-        // episode airs and schedule a local notification for that time.
+        // Website: isNativeApp() is false, so this whole feature does nothing.
+        // On the app: notifications are simply always on. For anime you're
+        // Watching that's still airing, ask AniList when the next episode
+        // airs and schedule a local notification for that time. If you deny
+        // the Android permission, we just schedule nothing — no popups; you
+        // control it from Android's own app permission settings.
 
-        const NOTIFY_KEY = "notifyEnabled";
         let notifyRescheduling = false;
 
         function notificationsSupported() {
             return isNativeApp() && Boolean(window.Capacitor.Plugins.LocalNotifications);
         }
 
-        function getNotifyEnabled() {
-            const saved = localStorage.getItem(NOTIFY_KEY);
-            if (saved === null) {
-                return true;   // default on
-            }
-            return saved === "1";
-        }
-
-        function setNotifyEnabled(enabled) {
-            localStorage.setItem(NOTIFY_KEY, enabled ? "1" : "0");
-        }
-
-        function renderNotifySettings() {
-            const container = document.getElementById("notify-settings");
+        // Called once per app open. Only actually prompts the first time ever
+        // (permission status "prompt"); after that Android remembers the
+        // answer, so this is silent on every later open.
+        async function ensureNotificationPermission() {
             if (!notificationsSupported()) {
-                container.style.display = "none";
                 return;
             }
-
-            container.style.display = "";
-            const enabled = getNotifyEnabled();
-            document.getElementById("notify-toggle").textContent =
-                enabled ? "🔔 Episode notifications: On" : "🔕 Episode notifications: Off";
-            document.getElementById("notify-note").style.display = "none";
+            const status = await window.Capacitor.Plugins.LocalNotifications.checkPermissions();
+            if (status.display === "prompt" || status.display === "prompt-with-rationale") {
+                await window.Capacitor.Plugins.LocalNotifications.requestPermissions();
+            }
         }
 
         async function pendingNotificationIds() {
@@ -3863,34 +3849,6 @@
                 hash = (hash * 31 + text.charCodeAt(i)) | 0;
             }
             return Math.abs(hash) % 2147483647;
-        }
-
-        async function onNotifyToggleClick() {
-            if (!notificationsSupported()) {
-                return;
-            }
-
-            if (getNotifyEnabled()) {
-                setNotifyEnabled(false);
-                const pending = await pendingNotificationIds();
-                if (pending.length > 0) {
-                    await window.Capacitor.Plugins.LocalNotifications.cancel({ notifications: pending });
-                }
-                renderNotifySettings();
-                return;
-            }
-
-            const status = await window.Capacitor.Plugins.LocalNotifications.requestPermissions();
-            if (status.display !== "granted") {
-                setNotifyEnabled(false);
-                document.getElementById("notify-note").textContent = "Notification permission was denied.";
-                document.getElementById("notify-note").style.display = "";
-                return;
-            }
-
-            setNotifyEnabled(true);
-            renderNotifySettings();
-            rescheduleNotifications();
         }
 
         async function fetchNextAiring(name) {
@@ -3916,9 +3874,15 @@
         // Cancels everything and rebuilds the list from scratch, so there are
         // never duplicate notifications for the same episode.
         async function rescheduleNotifications() {
-            if (!notificationsSupported() || !getNotifyEnabled() || notifyRescheduling) {
+            if (!notificationsSupported() || notifyRescheduling) {
                 return;
             }
+
+            const status = await window.Capacitor.Plugins.LocalNotifications.checkPermissions();
+            if (status.display !== "granted") {
+                return;   // denied or not yet decided: schedule nothing, silently
+            }
+
             notifyRescheduling = true;
 
             try {
@@ -4009,6 +3973,7 @@
         renderList();
         renderSyncStatus();
         loadAnimeInfo();
+        ensureNotificationPermission();
         syncNow();
     </script>
 </body>
