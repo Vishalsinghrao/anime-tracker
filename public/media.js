@@ -158,6 +158,20 @@ function plusEpisode(id) {
     }
 }
 
+function markFilmWatched(id) {
+    const item = findMedia(id);
+    if (!item || item.status === "Completed") {
+        return;
+    }
+    item.status = "Completed";
+    item.watchedDate = todayIST();
+    touch(item);
+    mediaMoveToBottom(item);
+    saveMedia();
+    renderList();
+    celebrateMedia(item);
+}
+
 function celebrateMedia(item) {
     const film = item.kind === "movie";
     celebrate(
@@ -761,6 +775,97 @@ async function loadMediaInfo() {
     }
 }
 
+/* ---------- TMDB (movies; through our own server, which holds the key) ---------- */
+
+let filmSearchProblem = "";   // why poster search isn't available, if it isn't
+let filmSearchGaveUp = false; // don't keep asking a server that can't help
+let filmSearchWorks = false;
+
+function filmProblem(message, giveUp) {
+    filmSearchProblem = message;
+    filmSearchGaveUp = filmSearchGaveUp || Boolean(giveUp);
+    const hint = document.getElementById("movie-hint");
+    hint.textContent = message;
+    hint.hidden = message === "";
+}
+
+// Returns the server's answer, or null when search isn't available.
+async function askMovieServer(query, signal) {
+    const passphrase = getPassphrase();
+    if (!passphrase) {
+        filmProblem("Poster search needs sync set up on this device. Adding by hand works.");
+        return null;
+    }
+    if (filmSearchGaveUp) {
+        return null;
+    }
+
+    const response = await fetch("/api/movies?" + query, {
+        headers: { "X-Sync-Passphrase": encodeURIComponent(passphrase) },
+        cache: "no-store",
+        signal: signal
+    });
+
+    if (response.status === 401) {
+        // Same as sync: forget a wrong passphrase before it locks you out.
+        localStorage.removeItem(PASS_KEY);
+        setSyncState("needs-passphrase");
+        filmProblem("Wrong sync passphrase. Adding by hand works.");
+        return null;
+    }
+    if (response.status === 503 || response.status === 404) {
+        filmProblem("Poster search is off (no TMDB key on the server). Adding by hand works.", true);
+        return null;
+    }
+    if (!response.ok) {
+        filmProblem("Movie search isn't answering. Adding by hand works.", response.status === 429);
+        return null;
+    }
+
+    filmSearchWorks = true;
+    filmProblem("");
+    return response.json();
+}
+
+function filmFields(movie) {
+    return {
+        poster: movie.poster,
+        score: movie.score,
+        year: movie.year,
+        genres: movie.genres,
+        minutes: movie.minutes,
+        source: "tmdb",
+        sourceId: movie.id
+    };
+}
+
+async function searchFilms(text, signal) {
+    let found;
+    try {
+        found = await askMovieServer("q=" + encodeURIComponent(text), signal);
+    } catch (error) {
+        if (error.name !== "AbortError") {
+            filmProblem("Couldn't reach movie search. Adding by hand works.");
+        }
+        throw error;
+    }
+    if (found === null) {
+        return [];
+    }
+    return found.results.map(function (movie) {
+        return {
+            title: movie.title,
+            meta: movie.year,
+            poster: movie.poster,
+            basic: filmFields(movie),
+            details: async function () {
+                const full = await askMovieServer("id=" + encodeURIComponent(movie.id));
+                return full === null ? filmFields(movie) : filmFields(Object.assign({ id: movie.id }, full));
+            }
+        };
+    });
+}
+
 /* ---------- Suggestions under a title box ---------- */
 
 // search(text, signal) -> [{ title, meta, poster, ... }]
@@ -927,10 +1032,108 @@ function setUpSeriesAdd() {
     });
 }
 
+let filmSuggest = null;
+
+function updateFilmAdd() {
+    document.getElementById("movie-date").hidden = readValue("movie-status") !== "Completed";
+}
+
+function setUpFilmAdd() {
+    const minutesInput = document.getElementById("movie-minutes");
+    let filledMinutes = "";   // what WE put in the box (so your own typing wins)
+
+    filmSuggest = attachSuggest(
+        document.getElementById("movie-name"),
+        document.getElementById("movie-dropdown"),
+        async function (text, signal) {
+            const found = await searchFilms(text, signal);
+            found.forEach(function (result) {
+                result.onPick = async function () {
+                    try {
+                        result.full = await result.details();
+                        const free = minutesInput.value === "" || minutesInput.value === filledMinutes;
+                        if (filmSuggest.picked() === result && result.full.minutes && free) {
+                            filledMinutes = String(result.full.minutes);
+                            minutesInput.value = filledMinutes;
+                        }
+                    } catch (error) {
+                        console.log("Movie lookup failed", error);
+                    }
+                };
+            });
+            return found;
+        }
+    );
+
+    setValue("movie-date", todayIST());
+    updateFilmAdd();
+    document.getElementById("movie-status").addEventListener("change", updateFilmAdd);
+
+    document.getElementById("movie-add-btn").addEventListener("click", function () {
+        const name = readValue("movie-name");
+        const status = readValue("movie-status");
+        const minutes = readMinutes("movie-minutes");
+        const picked = filmSuggest.picked();
+
+        if (name === "") {
+            showToast("Type a movie name");
+            return;
+        }
+        if (minutes === undefined) {
+            showToast("Minutes must be more than 0");
+            return;
+        }
+        if (hasSameName("movie", name) && !confirm(`"${name}" is already in your movies. Add it again?`)) {
+            return;
+        }
+
+        const info = picked ? Object.assign({}, picked.full || picked.basic) : {};
+        const typed = minutes !== null ? minutes : info.minutes || null;
+        delete info.minutes;
+
+        const item = addMediaItem(Object.assign(info, {
+            kind: "movie",
+            name: name,
+            status: status,
+            genres: info.genres || [],
+            minutes: typed,
+            watchedDate: status === "Completed" ? readValue("movie-date") || todayIST() : ""
+        }));
+
+        filmSuggest.clear();
+        minutesInput.value = "";
+        filledMinutes = "";
+        renderList();
+        showToast("Added " + name);
+
+        // Added before the details arrived: fill them in when they do.
+        if (picked && !picked.full) {
+            fillFilm(item.id, picked);
+        }
+    });
+}
+
+async function fillFilm(id, result) {
+    try {
+        const details = await result.details();
+        const item = findMedia(id);
+        if (!item) {
+            return;
+        }
+        applyDetails(item, details, true);
+        touch(item);
+        saveMedia();
+        renderList();
+    } catch (error) {
+        console.log("Movie lookup failed", error);
+    }
+}
+
 /* ---------- One place for all taps on series and movies ---------- */
 
 function setUpMedia() {
     setUpSeriesAdd();
+    setUpFilmAdd();
 
     document.body.addEventListener("click", function (event) {
         const target = event.target.closest("[data-action]");
@@ -941,6 +1144,8 @@ function setUpMedia() {
         const action = target.dataset.action;
         if (action === "plus") {
             plusEpisode(id);
+        } else if (action === "watched") {
+            markFilmWatched(id);
         } else if (action === "edit") {
             openMediaEdit(id);
         }

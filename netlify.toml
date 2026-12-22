@@ -4,7 +4,8 @@
   publish = "public"
 
 [functions]
-  # Server code (the sync API). Runs on Netlify, is never served as a file.
+  # Server code (sync, and movie search). Runs on Netlify, is never served as a file.
+  # Secrets are Netlify environment variables: ANIME_PASSPHRASE, TMDB_API_KEY (optional).
   directory = "netlify/functions"
   node_bundler = "esbuild"
 

@@ -217,3 +217,98 @@ test("titles and notes are shown as text, never as HTML", function () {
     assert.equal(app.text("#anime-list h3"), nasty.name);
     app.close();
 });
+
+/* ---------- Movies ---------- */
+
+const FILM = {
+    id: "f1", kind: "movie", name: "Sample Film", status: "Plan to Watch", minutes: 100, watchedDate: "",
+    note: "Harsh told me", where: "Netflix", updatedAt: 1, sortKey: 1, poster: null, genres: ["Drama"]
+};
+
+test("mark a movie watched: date, minutes, hours", function () {
+    const app = open([FILM], { storage: { lastType: "movies" } });
+    assert.match(app.text("#anime-list"), /Harsh told me.*Netflix/);
+    assert.equal(app.text("#stats .stat:nth-child(2) .stat-num"), "1");
+
+    app.click('#anime-list [data-action="watched"]');
+    const item = app.media()[0];
+    assert.equal(item.status, "Completed");
+    assert.equal(item.watchedDate, app.window.eval("todayIST()"));
+    assert.equal(app.text("#stats .stat:nth-child(1) .stat-num"), "1");
+    assert.equal(app.text("#stats .stat:nth-child(3) .stat-num"), "1h");
+    assert.match(app.text("#celebration"), /MOVIE WATCHED/);
+    app.close();
+});
+
+test("without sync or a TMDB key, a movie is added by hand and nothing is asked", async function () {
+    let calls = 0;
+    const app = open([], {
+        storage: { lastType: "movies" },
+        fetch: function () { calls = calls + 1; return Promise.reject(new Error("no")); }
+    });
+    const before = calls;
+    app.type("#movie-name", "Hand Made Film");
+    await pause(500);
+    assert.equal(calls, before);
+    assert.match(app.text("#movie-hint"), /Adding by hand works/);
+
+    app.set("#movie-minutes", "95");
+    app.set("#movie-date", "2026-03-04");
+    app.click("#movie-add-btn");
+    const item = app.media()[0];
+    assert.deepEqual([item.name, item.minutes, item.status, item.watchedDate],
+        ["Hand Made Film", 95, "Completed", "2026-03-04"]);
+    app.close();
+});
+
+test("server with no TMDB key: one question, a hint, and hand entry still works", async function () {
+    let asked = 0;
+    const app = open([], {
+        storage: { lastType: "movies", syncPassphrase: "test only" },
+        fetch: function (url) {
+            if (url.startsWith("/api/movies")) {
+                asked = asked + 1;
+                return Promise.resolve(new Response('{"error":"no-movie-key"}', { status: 503 }));
+            }
+            return Promise.reject(new Error("no network in tests"));
+        }
+    });
+    app.type("#movie-name", "Some Film");
+    await pause(500);
+    app.type("#movie-name", "Some Film Two");
+    await pause(500);
+    assert.equal(asked, 1);
+    assert.match(app.text("#movie-hint"), /no TMDB key/);
+    app.set("#movie-status", "Plan to Watch");
+    app.click("#movie-add-btn");
+    assert.equal(app.media()[0].status, "Plan to Watch");
+    assert.equal(app.media()[0].watchedDate, "");
+    app.close();
+});
+
+test("picking a TMDB suggestion fills poster, minutes and genres", async function () {
+    const app = open([], {
+        storage: { lastType: "movies", syncPassphrase: "test only" },
+        fetch: function (url) {
+            let body;
+            if (url === "/api/movies?q=Mock%20Film") {
+                body = { results: [{ id: 5, title: "Mock Film", year: "2019", poster: "https://image.tmdb.org/t/p/w342/a.jpg", score: 71 }] };
+            } else if (url === "/api/movies?id=5") {
+                body = { title: "Mock Film", year: "2019", minutes: 111, genres: ["Comedy"], poster: "https://image.tmdb.org/t/p/w342/a.jpg", score: 71 };
+            } else {
+                return Promise.reject(new Error("no network in tests"));
+            }
+            return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+        }
+    });
+    app.type("#movie-name", "Mock Film");
+    await pause(500);
+    app.click("#movie-dropdown .search-result");
+    await pause(20);
+    assert.equal(app.document.querySelector("#movie-minutes").value, "111");
+    app.click("#movie-add-btn");
+    const item = app.media()[0];
+    assert.deepEqual([item.minutes, item.genres, item.source, item.sourceId], [111, ["Comedy"], "tmdb", 5]);
+    assert.match(app.text("#credit"), /not endorsed or certified by TMDB/);
+    app.close();
+});

@@ -12,6 +12,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { handleSync } from "../netlify/lib/sync-handler.mjs";
+import { handleMovies } from "../netlify/lib/movies-handler.mjs";
 import { sampleData } from "./sample-data.mjs";
 import { fakeStore } from "../tests/helpers/fake-store.mjs";
 
@@ -59,6 +60,11 @@ http.createServer(async function (req, res) {
         if (url.pathname === "/api/sync") {
             return await api(req, res, function (request) {
                 return handleSync(request, { store: store, passphrase: PASSPHRASE });
+            });
+        }
+        if (url.pathname === "/api/movies") {
+            return await api(req, res, function (request) {
+                return handleMovies(request, { store: store, passphrase: PASSPHRASE, apiKey: process.env.TMDB_API_KEY });
             });
         }
         if (url.pathname === "/sample") {

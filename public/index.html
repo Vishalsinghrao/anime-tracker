@@ -1739,6 +1739,26 @@
         </div>
     </div>
 
+    <div id="movie-add" hidden>
+        <div class="section-head">
+            <h2>Add Movie</h2>
+        </div>
+        <div class="form">
+            <div class="name-field">
+                <input id="movie-name" placeholder="Movie Name" autocomplete="off">
+                <div id="movie-dropdown" class="search-dropdown panel"></div>
+            </div>
+            <input id="movie-minutes" type="number" placeholder="Minutes">
+            <select id="movie-status">
+                <option value="Completed">Watched</option>
+                <option value="Plan to Watch">Plan to Watch</option>
+            </select>
+            <input id="movie-date" type="date" aria-label="Watched on">
+            <button id="movie-add-btn">Add Movie</button>
+        </div>
+        <p id="movie-hint" class="info" hidden></p>
+    </div>
+
     <section id="library">
         <div class="section-head">
             <h2>Your Library</h2>
@@ -2178,7 +2198,7 @@
         // Anime | Series | Movies: opens on the one used last.
         const TYPE_KEY = "lastType";
         let currentType = localStorage.getItem(TYPE_KEY);
-        if (currentType !== "series") {
+        if (currentType !== "series" && currentType !== "movies") {
             currentType = "anime";
         }
 
@@ -3069,8 +3089,16 @@
                 search: "🔍  Search your series...",
                 view: "Completed as:",
                 credit: 'Series info and posters from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA).'
+            },
+            movies: {
+                search: "🔍  Search your movies...",
+                view: "Watched as:",
+                credit: ""
             }
         };
+
+        const TMDB_CREDIT = 'Movie info and posters from <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>. '
+            + "This product uses the TMDB API but is not endorsed or certified by TMDB.";
 
         // Everything that depends only on which type is showing.
         function renderTypeSwitch() {
@@ -3082,12 +3110,18 @@
             });
             document.getElementById("anime-add").hidden = currentType !== "anime";
             document.getElementById("series-add").hidden = currentType !== "series";
+            document.getElementById("movie-add").hidden = currentType !== "movies";
             document.getElementById("poster-status").hidden = currentType !== "anime";
             document.getElementById("search-input").placeholder = text.search;
             document.getElementById("view-label").textContent = text.view;
+            let creditHtml = text.credit;
+            const usesTmdb = filmSearchWorks || mediaList.some(function (item) { return item.source === "tmdb"; });
+            if (currentType === "movies" && usesTmdb) {
+                creditHtml = TMDB_CREDIT;
+            }
             const credit = document.getElementById("credit");
-            credit.innerHTML = text.credit;
-            credit.hidden = text.credit === "";
+            credit.innerHTML = creditHtml;
+            credit.hidden = creditHtml === "";
         }
 
         function setType(type) {
