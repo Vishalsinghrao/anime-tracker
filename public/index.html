@@ -1650,6 +1650,13 @@
             letter-spacing: 1px;
         }
 
+        .all-total {
+            margin: 8px 0 0;
+            font-size: 12px;
+            text-align: center;
+            color: var(--muted);
+        }
+
         .wish-line {
             margin: 4px 0;
             overflow-wrap: anywhere;
@@ -1745,6 +1752,7 @@
     <div id="greeting"></div>
 
     <div id="stats" class="stats"></div>
+    <p id="all-total" class="all-total" hidden></p>
 
     <section id="continue-section"></section>
 
@@ -1840,6 +1848,7 @@
         </div>
         <p id="poster-status" class="info"></p>
         <div id="anime-list"></div>
+        <div id="elsewhere"></div>
         <p id="credit" class="credit" hidden></p>
     </section>
 
@@ -3170,6 +3179,8 @@
             }
             renderViewToggle();
             renderWishlistTools();
+            renderAllTotal();
+            renderOtherMatches();
             firstRender = false;
         }
 
@@ -3180,12 +3191,10 @@
                 credit: ""
             },
             series: {
-                search: "🔍  Search your series...",
                 view: "Completed as:",
                 credit: 'Series info and posters from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA).'
             },
             movies: {
-                search: "🔍  Search your movies...",
                 view: "Watched as:",
                 credit: ""
             }
@@ -3206,7 +3215,10 @@
             document.getElementById("series-add").hidden = currentType !== "series";
             document.getElementById("movie-add").hidden = currentType !== "movies";
             document.getElementById("poster-status").hidden = currentType !== "anime";
-            document.getElementById("search-input").placeholder = text.search;
+            // Search covers all three types; say so once there is more than anime.
+            const onlyAnime = currentType === "anime" && mediaList.length === 0;
+            document.getElementById("search-input").placeholder =
+                onlyAnime ? text.search : "🔍  Search anime, series, movies...";
             document.getElementById("view-label").textContent = text.view;
             let creditHtml = text.credit;
             const usesTmdb = filmSearchWorks || mediaList.some(function (item) { return item.source === "tmdb"; });

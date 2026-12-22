@@ -180,7 +180,7 @@ function celebrateMedia(item) {
             label: film ? "MOVIE WATCHED" : "SERIES COMPLETED",
             detail: film ? "Movie" : item.episodes + " episodes",
             minutes: MediaCore.totalMinutes(item),
-            totalMinutes: allTypesMinutes()
+            totalMinutes: MediaCore.sumWatchedMinutes(mediaOfKind(item.kind))
         }
     );
 }
@@ -1129,6 +1129,50 @@ async function fillFilm(id, result) {
     } catch (error) {
         console.log("Movie lookup failed", error);
     }
+}
+
+/* ---------- All three types together ---------- */
+
+// One small line under the stat tiles. On the Anime page it only appears once
+// you have a series or a movie (until then it would just repeat the tile).
+function renderAllTotal() {
+    const line = document.getElementById("all-total");
+    line.hidden = currentType === "anime" && mediaList.length === 0;
+    line.textContent = "Anime, series and movies together: "
+        + Math.floor(allTypesMinutes() / 60) + "h watched";
+}
+
+// While searching: matches from the two types you are NOT looking at.
+function renderOtherMatches() {
+    const holder = document.getElementById("elsewhere");
+    holder.innerHTML = "";
+    if (searchText === "") {
+        return;
+    }
+
+    function addGroup(type, label, elements) {
+        if (type === currentType || elements.length === 0) {
+            return;
+        }
+        const title = document.createElement("h2");
+        title.className = "section-title";
+        title.textContent = label + " · " + elements.length;
+        const shelf = document.createElement("div");
+        shelf.className = "shelf";
+        elements.forEach(function (element) { shelf.appendChild(element); });
+        holder.append(title, shelf);
+    }
+
+    const anime = [];
+    animeList.forEach(function (item, index) {
+        if (item.name.toLowerCase().includes(searchText)) {
+            anime.push(createShelfItem(item, index));
+        }
+    });
+
+    addGroup("anime", "In Anime", anime);
+    addGroup("series", "In Series", mediaOfKind("series").filter(nameMatches).map(createMediaShelfItem));
+    addGroup("movies", "In Movies", mediaOfKind("movie").filter(nameMatches).map(createMediaShelfItem));
 }
 
 /* ---------- Wishlist: quick add + "Pick for me" (all three types) ---------- */
