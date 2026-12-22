@@ -11,8 +11,8 @@
  * already works offline. This only affects whether the PAGE ITSELF opens
  * with no signal.)
  */
-const CACHE_NAME = "anime-tracker-v1";
-const CACHED_PATHS = ["/", "/index.html", "/sync-core.js"];
+const CACHE_NAME = "anime-tracker-v2";
+const CACHED_PATHS = ["/", "/index.html", "/sync-core.js", "/media-core.js", "/media.js"];
 
 self.addEventListener("install", function (event) {
     event.waitUntil(

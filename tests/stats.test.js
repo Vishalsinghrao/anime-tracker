@@ -6,10 +6,7 @@
 // "All" tab hides their grouped section (see renderLibrary in index.html).
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const { JSDOM } = require("jsdom");
-const AnimeSync = require("../public/sync-core.js");
+const shared = require("./helpers/load-app.js");
 
 function anime(id, fields) {
     return Object.assign({
@@ -18,33 +15,10 @@ function anime(id, fields) {
     }, fields);
 }
 
-// Loads the real app page into jsdom and runs its actual <script> (not a
-// reimplementation), with network calls short-circuited so nothing hits the
-// internet: no sync passphrase (syncNow returns immediately) and every test
-// anime already has poster/minutesPerEpisode/genres (loadAnimeInfo sees
-// nothing missing, so it never calls AniList either).
+// Every test anime already has poster/minutesPerEpisode/genres, so nothing is
+// looked up, and there is no passphrase, so nothing syncs.
 function loadApp(animeList) {
-    let html = fs.readFileSync(path.join(__dirname, "../public/index.html"), "utf8");
-    html = html.replace(/<style>[\s\S]*?<\/style>/, "");   // CSS is irrelevant here; some of it trips up jsdom's parser
-    const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)];
-    const withoutSrc = scripts.filter(function (m) { return !/<script\b[^>]*\bsrc=/.test(m[0]); });
-    const inlineScript = withoutSrc[withoutSrc.length - 1];   // the big app script, not the tiny head theme-preload one
-    // Strip BOTH script tags — the external sync-core.js one (we inject AnimeSync
-    // directly instead, so there's no pending fetch) and the inline one (we
-    // re-add it ourselves below, after AnimeSync already exists on window).
-    let htmlWithoutScripts = html.replace(inlineScript[0], "");
-    htmlWithoutScripts = htmlWithoutScripts.replace(/<script\b[^>]*\bsrc="sync-core\.js"[^>]*>\s*<\/script>/, "");
-
-    const dom = new JSDOM(htmlWithoutScripts, { runScripts: "dangerously", url: "https://example.test/" });
-    dom.window.AnimeSync = AnimeSync;
-    dom.window.localStorage.setItem("animeList", JSON.stringify(animeList));
-    dom.window.localStorage.setItem("deletedItems", JSON.stringify({}));
-
-    const scriptEl = dom.window.document.createElement("script");
-    scriptEl.textContent = inlineScript[1];
-    dom.window.document.body.appendChild(scriptEl);   // executes synchronously
-
-    return dom;
+    return shared.loadApp({ storage: { animeList: JSON.stringify(animeList), deletedItems: "{}" } });
 }
 
 function tileText(dom, n) {

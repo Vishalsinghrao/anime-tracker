@@ -1610,10 +1610,85 @@
                 transform: translate(var(--drift), 110vh) rotate(var(--spin));
             }
         }
+
+        /* ================= ANIME / SERIES / MOVIES ================= */
+        [hidden] {
+            display: none !important;
+        }
+
+        .type-switch {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px;
+            margin-bottom: 14px;
+            padding: 4px;
+            background: var(--surface);
+            border: var(--panel-border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+
+        .type-switch button {
+            padding: 9px 4px;
+            font-size: 14px;
+            color: var(--muted);
+            background: transparent;
+            border: none !important;
+            box-shadow: none !important;
+        }
+
+        .type-switch button.active {
+            color: var(--on-accent);
+            background: var(--btn-bg);
+        }
+
+        html[data-theme="manga"] .type-switch button,
+        html[data-theme="manga-dark"] .type-switch button {
+            font-family: var(--heading-font);
+            font-size: 18px;
+            font-weight: 400;
+            letter-spacing: 1px;
+        }
+
+        .wish-line {
+            margin: 4px 0;
+            overflow-wrap: anywhere;
+        }
+
+        .card h3,
+        .continue-info h3 {
+            overflow-wrap: anywhere;
+        }
+
+        .card-main {
+            overflow-wrap: anywhere;
+        }
+
+        .credit {
+            margin: 18px 0 0;
+            font-size: 11px;
+            text-align: center;
+            color: var(--muted);
+        }
+
+        .credit a {
+            color: inherit;
+        }
+
+        /* date boxes and number boxes can share a narrow row */
+        .form input[type="date"] {
+            min-width: 150px;
+        }
     </style>
 </head>
 
 <body>
+    <nav id="type-switch" class="type-switch" aria-label="What to show">
+        <button data-type="anime">Anime</button>
+        <button data-type="series">Series</button>
+        <button data-type="movies">Movies</button>
+    </nav>
+
     <div id="greeting"></div>
 
     <div id="stats" class="stats"></div>
@@ -1622,6 +1697,7 @@
 
     <section id="genre-section"></section>
 
+    <div id="anime-add">
     <div class="section-head">
         <h2>Add Anime</h2>
     </div>
@@ -1642,6 +1718,26 @@
         </select>
         <button id="add-btn">Add Anime</button>
     </div>
+    </div>
+
+    <div id="series-add" hidden>
+        <div class="section-head">
+            <h2>Add Series</h2>
+        </div>
+        <div class="form">
+            <div class="name-field">
+                <input id="series-name" placeholder="Series Name" autocomplete="off">
+                <div id="series-dropdown" class="search-dropdown panel"></div>
+            </div>
+            <input id="series-seasons" placeholder="Seasons: 10, 8" autocomplete="off">
+            <select id="series-status">
+                <option value="Completed">Completed</option>
+                <option value="Watching">Watching</option>
+                <option value="Plan to Watch">Plan to Watch</option>
+            </select>
+            <button id="series-add-btn">Add Series</button>
+        </div>
+    </div>
 
     <section id="library">
         <div class="section-head">
@@ -1650,7 +1746,7 @@
         <input id="search-input" class="search" placeholder="🔍  Search your anime...">
         <div id="tabs" class="tabs"></div>
         <div class="view-row">
-            <span>Completed &amp; movies as:</span>
+            <span id="view-label">Completed &amp; movies as:</span>
             <div class="view-toggle">
                 <button id="view-gallery" onclick="setCompletedView('gallery')">▦ Gallery</button>
                 <button id="view-cards" onclick="setCompletedView('cards')">☰ Cards</button>
@@ -1658,6 +1754,7 @@
         </div>
         <p id="poster-status" class="info"></p>
         <div id="anime-list"></div>
+        <p id="credit" class="credit" hidden></p>
     </section>
 
     <section id="settings">
@@ -1728,11 +1825,59 @@
         </div>
     </dialog>
 
+    <dialog id="media-dialog">
+        <h3 id="media-title">Edit</h3>
+        <label>Name
+            <input id="media-name">
+        </label>
+        <label>Status
+            <select id="media-status" onchange="updateMediaFields()"></select>
+        </label>
+        <div id="media-series-fields">
+            <label>Episodes per season (like 10, 10, 8)
+                <input id="media-seasons">
+            </label>
+            <div class="dialog-row">
+                <label>Watched up to season
+                    <input id="media-season" type="number" min="1">
+                </label>
+                <label>episode
+                    <input id="media-episode" type="number" min="0">
+                </label>
+            </div>
+            <label>Minutes / episode
+                <input id="media-minutes" type="number" placeholder="45 (default)">
+            </label>
+        </div>
+        <div id="media-film-fields" class="dialog-row">
+            <label>Runtime (minutes)
+                <input id="media-minutes-film" type="number" placeholder="120 (default)">
+            </label>
+            <label id="media-date-label">Watched on
+                <input id="media-date" type="date">
+            </label>
+        </div>
+        <label>Note
+            <input id="media-note" placeholder="e.g. Harsh told me">
+        </label>
+        <label>Where to watch
+            <input id="media-where" placeholder="e.g. Netflix">
+        </label>
+        <button class="btn-ghost dialog-wide" onclick="findMediaDetails()">🔍 Find poster &amp; details</button>
+        <div class="dialog-buttons">
+            <button class="btn-danger" onclick="deleteMedia()">Delete</button>
+            <button class="btn-ghost" onclick="closeMediaEdit()">Cancel</button>
+            <button onclick="saveMediaEdit()">Save</button>
+        </div>
+    </dialog>
+
     <div id="toast" class="toast"></div>
     <div id="celebration" class="celebration" onclick="closeCelebration()"></div>
     <div id="wrapped" class="wrapped" onclick="wrappedTap(event)"></div>
 
     <script src="sync-core.js"></script>
+    <script src="media-core.js"></script>
+    <script src="media.js"></script>
     <script>
         const USER_NAME = "Vishal";
         const DEFAULT_MINUTES_PER_EPISODE = 24;
@@ -2030,6 +2175,13 @@
         let firstRender = true;
         let infoLoading = false;
         let editingIndex = -1;
+        // Anime | Series | Movies: opens on the one used last.
+        const TYPE_KEY = "lastType";
+        let currentType = localStorage.getItem(TYPE_KEY);
+        if (currentType !== "series") {
+            currentType = "anime";
+        }
+
         let currentFilter = "All";
         let searchText = "";
         let itemNumber = 0;
@@ -2156,7 +2308,11 @@
                 buttonHtml = `<button onclick="scrollToSection('continue-section')">Continue watching ▶</button>`;
             }
 
-            document.getElementById("greeting").innerHTML = `
+            document.getElementById("greeting").innerHTML = greetingHtml(bgClass, bgStyle, buttonHtml);
+        }
+
+        function greetingHtml(bgClass, bgStyle, buttonHtml) {
+            return `
                 <div class="greeting panel">
                     <div class="${bgClass}" style="${bgStyle}"></div>
                     <div class="greeting-overlay"></div>
@@ -2267,11 +2423,12 @@
 
         /* ---------- Top genres donut ---------- */
 
-        function getGenreSlices() {
+        // Anime by default; the Series and Movies pages pass their own list.
+        function getGenreSlices(items = animeList, minutesOf = getWatchedMinutes) {
             const totals = {};
 
-            animeList.forEach(function (anime) {
-                const minutes = getWatchedMinutes(anime);
+            items.forEach(function (anime) {
+                const minutes = minutesOf(anime);
                 if (minutes === 0 || !anime.genres) {
                     return;
                 }
@@ -2317,9 +2474,22 @@
             const section = document.getElementById("genre-section");
             const slices = getGenreSlices();
 
-            let genreCardHtml = "";
+            let cardHtml = "";
 
             if (slices.length > 0) {
+                cardHtml = genreCardHtml(slices);
+            }
+
+            section.innerHTML = `
+                <div class="section-head">
+                    <h2>Your Stats</h2>
+                </div>
+                ${cardHtml}
+                <button class="btn-ghost wrapped-btn" onclick="openWrapped()">🎁 Anime Wrapped ${new Date().getFullYear()}</button>
+            `;
+        }
+
+        function genreCardHtml(slices) {
                 const colors = GENRE_COLORS[currentTheme];
                 const parts = [];
                 let start = 0;
@@ -2333,7 +2503,7 @@
                     legendHtml = legendHtml + `
                         <div class="legend-row">
                             <span class="legend-dot" style="background: ${colors[i]}"></span>
-                            <span class="legend-name">${slice.name}</span>
+                            <span class="legend-name">${escapeHtml(slice.name)}</span>
                             <span class="legend-value">${Math.round(slice.minutes / 60)}h · ${Math.round(slice.percent)}%</span>
                         </div>
                     `;
@@ -2341,12 +2511,12 @@
 
                 const top = slices[0];
 
-                genreCardHtml = `
+                return `
                     <div class="genre-card panel">
                         <div class="genre-top">
                             <div>
                                 <p class="genre-label">Most watched genre</p>
-                                <h3>${top.name}</h3>
+                                <h3>${escapeHtml(top.name)}</h3>
                                 <p class="genre-pct">${Math.round(top.percent)}%</p>
                             </div>
                             <div class="donut" style="background: conic-gradient(${parts.join(", ")})">
@@ -2356,15 +2526,6 @@
                         <div class="genre-legend">${legendHtml}</div>
                     </div>
                 `;
-            }
-
-            section.innerHTML = `
-                <div class="section-head">
-                    <h2>Your Stats</h2>
-                </div>
-                ${genreCardHtml}
-                <button class="btn-ghost wrapped-btn" onclick="openWrapped()">🎁 Anime Wrapped ${new Date().getFullYear()}</button>
-            `;
         }
 
         /* ---------- Anime Wrapped ---------- */
@@ -2799,20 +2960,29 @@
         }
 
         function renderTabs() {
+            renderTabButtons(FILTERS.map(function (filter) {
+                return {
+                    filter: filter,
+                    label: TAB_LABELS[filter],
+                    count: animeList.filter(function (anime) {
+                        return matchesTab(anime, filter);
+                    }).length
+                };
+            }));
+        }
+
+        function renderTabButtons(entries) {
             const tabs = document.getElementById("tabs");
             tabs.innerHTML = "";
 
-            FILTERS.forEach(function (filter) {
-                const count = animeList.filter(function (anime) {
-                    return matchesTab(anime, filter);
-                }).length;
-
+            entries.forEach(function (entry) {
+                const filter = entry.filter;
                 const button = document.createElement("button");
                 button.className = "tab";
                 if (filter === currentFilter) {
                     button.classList.add("active");
                 }
-                button.innerHTML = `${TAB_LABELS[filter]}<span class="tab-count">${count}</span>`;
+                button.innerHTML = `${entry.label}<span class="tab-count">${entry.count}</span>`;
 
                 button.onclick = function () {
                     currentFilter = filter;
@@ -2874,15 +3044,72 @@
         /* ---------- Draw everything ---------- */
 
         function renderList() {
-            renderGreeting();
-            renderStats();
-            renderContinue();
-            renderGenres();
-            renderLibrary();
-            renderTabs();
+            renderTypeSwitch();
+            if (currentType === "anime") {
+                renderGreeting();
+                renderStats();
+                renderContinue();
+                renderGenres();
+                renderLibrary();
+                renderTabs();
+            } else {
+                renderMediaPage(TYPE_KIND[currentType]);
+            }
             renderViewToggle();
             firstRender = false;
         }
+
+        const TYPE_TEXT = {
+            anime: {
+                search: "🔍  Search your anime...",
+                view: "Completed & movies as:",
+                credit: ""
+            },
+            series: {
+                search: "🔍  Search your series...",
+                view: "Completed as:",
+                credit: 'Series info and posters from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA).'
+            }
+        };
+
+        // Everything that depends only on which type is showing.
+        function renderTypeSwitch() {
+            const text = TYPE_TEXT[currentType];
+            document.querySelectorAll("#type-switch button").forEach(function (button) {
+                const active = button.dataset.type === currentType;
+                button.classList.toggle("active", active);
+                button.setAttribute("aria-pressed", active);
+            });
+            document.getElementById("anime-add").hidden = currentType !== "anime";
+            document.getElementById("series-add").hidden = currentType !== "series";
+            document.getElementById("poster-status").hidden = currentType !== "anime";
+            document.getElementById("search-input").placeholder = text.search;
+            document.getElementById("view-label").textContent = text.view;
+            const credit = document.getElementById("credit");
+            credit.innerHTML = text.credit;
+            credit.hidden = text.credit === "";
+        }
+
+        function setType(type) {
+            if (type === currentType) {
+                return;
+            }
+            currentType = type;
+            localStorage.setItem(TYPE_KEY, type);
+            currentFilter = "All";
+            searchText = "";
+            document.getElementById("search-input").value = "";
+            hideSearchDropdown();
+            renderList();
+            window.scrollTo(0, 0);
+        }
+
+        document.getElementById("type-switch").addEventListener("click", function (event) {
+            const button = event.target.closest("button[data-type]");
+            if (button) {
+                setType(button.dataset.type);
+            }
+        });
 
         /* ---------- Anime info from AniList ---------- */
 
@@ -3445,7 +3672,7 @@
             }
         }
 
-        function celebrate(anime) {
+        function celebrate(anime, other) {
             const overlay = document.getElementById("celebration");
 
             if (anime.color) {
@@ -3461,14 +3688,24 @@
                 detailText = "Movie";
             }
 
-            const totalHours = Math.floor(getAllWatchedMinutes() / 60);
+            let addedMinutes;
+            let totalHours;
+            if (other) {
+                label = other.label;
+                detailText = other.detail;
+                addedMinutes = other.minutes;
+                totalHours = Math.floor(other.totalMinutes / 60);
+            } else {
+                addedMinutes = getTotalMinutes(anime);
+                totalHours = Math.floor(getAllWatchedMinutes() / 60);
+            }
 
             overlay.innerHTML = `
                 <div class="celebrate-card">
                     <div class="celebrate-label">${label}</div>
                     ${makePlainPoster(anime, "celebrate-poster")}
                     <h2>${anime.name}</h2>
-                    <p>${detailText} · ${formatTime(getTotalMinutes(anime))} added</p>
+                    <p>${detailText} · ${formatTime(addedMinutes)} added</p>
                     <p class="celebrate-total">Total now ${totalHours}h</p>
                     <p class="celebrate-hint">Tap anywhere to continue</p>
                 </div>
@@ -3890,6 +4127,7 @@
 
             renderList();
             loadAnimeInfo();
+            loadMediaInfo();
         }
 
         /* ---------- Sync status (pill + Settings) ---------- */
@@ -4116,6 +4354,10 @@
                     closeEdit();
                     return;
                 }
+                if (document.getElementById("media-dialog").open) {
+                    closeMediaEdit();
+                    return;
+                }
                 if (document.getElementById("celebration").classList.contains("show")) {
                     closeCelebration();
                     return;
@@ -4136,9 +4378,11 @@
         } else {
             syncState = "syncing";
         }
+        setUpMedia();
         renderList();
         renderSyncStatus();
         loadAnimeInfo();
+        loadMediaInfo();
         ensureNotificationPermission();
         syncNow();
     </script>
