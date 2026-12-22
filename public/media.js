@@ -302,7 +302,7 @@ function renderMediaGenres(kind, items) {
 function createMediaCard(item) {
     const statusClass = getStatusClass(item.status);
     const card = document.createElement("div");
-    card.className = "card panel " + statusClass;
+    card.className = "card panel media-card " + statusClass;
 
     let details = "";
     let button = "";
@@ -358,7 +358,7 @@ function createMediaCard(item) {
 
 function createMediaShelfItem(item) {
     const element = document.createElement("div");
-    element.className = "shelf-item";
+    element.className = "shelf-item media-item";
     element.dataset.action = "edit";
     element.dataset.id = item.id;
 
@@ -441,7 +441,9 @@ function renderMediaLibrary(kind, items) {
         }
     });
 
-    if (!anyShown) {
+    const shownAbove = currentFilter === "All" && searchText === ""
+        && items.some(function (item) { return item.status === "Watching"; });
+    if (!anyShown && !shownAbove) {
         const noun = kind === "series" ? "series" : "movies";
         list.innerHTML = `<p class="empty">No ${noun} ${items.length === 0 ? "yet" : "found"}.</p>`;
     }
@@ -970,6 +972,7 @@ let seriesSuggest = null;
 
 function setUpSeriesAdd() {
     const seasonsInput = document.getElementById("series-seasons");
+    let filledSeasons = "";   // what WE put in the box
 
     seriesSuggest = attachSuggest(
         document.getElementById("series-name"),
@@ -981,8 +984,10 @@ function setUpSeriesAdd() {
                 result.onPick = async function () {
                     try {
                         result.full = await result.details();
-                        if (seriesSuggest.picked() === result && result.full.seasons.length > 0) {
-                            seasonsInput.value = result.full.seasons.join(", ");
+                        const free = seasonsInput.value === "" || seasonsInput.value === filledSeasons;
+                        if (seriesSuggest.picked() === result && result.full.seasons.length > 0 && free) {
+                            filledSeasons = result.full.seasons.join(", ");
+                            seasonsInput.value = filledSeasons;
                         }
                     } catch (error) {
                         console.log("Episode lookup failed", error);
@@ -992,6 +997,14 @@ function setUpSeriesAdd() {
             return found;
         }
     );
+
+    // A different title typed after picking one: drop the seasons we filled in.
+    document.getElementById("series-name").addEventListener("input", function () {
+        if (!seriesSuggest.picked() && filledSeasons !== "" && seasonsInput.value === filledSeasons) {
+            seasonsInput.value = "";
+            filledSeasons = "";
+        }
+    });
 
     document.getElementById("series-add-btn").addEventListener("click", function () {
         const name = readValue("series-name");
@@ -1066,6 +1079,13 @@ function setUpFilmAdd() {
             return found;
         }
     );
+
+    document.getElementById("movie-name").addEventListener("input", function () {
+        if (!filmSuggest.picked() && filledMinutes !== "" && minutesInput.value === filledMinutes) {
+            minutesInput.value = "";
+            filledMinutes = "";
+        }
+    });
 
     setValue("movie-date", todayIST());
     updateFilmAdd();
@@ -1269,11 +1289,15 @@ function addWish() {
         return;
     }
 
-    const sameName = wishlist().some(function (item) {
+    const everything = currentType === "anime" ? animeList : mediaOfKind(TYPE_KIND[currentType]);
+    const same = everything.filter(function (item) {
         return AnimeSync.normalizeName(item.name) === AnimeSync.normalizeName(name);
     });
-    if (sameName) {
+    if (same.some(function (item) { return item.status === "Plan to Watch"; })) {
         showToast("Already in your Plan to Watch");
+        return;
+    }
+    if (same.length > 0 && !confirm(`"${name}" is already in your list. Add it to Plan to Watch too?`)) {
         return;
     }
 
@@ -1311,9 +1335,9 @@ function pickForMe() {
     }
     lastPickId = item.id;
 
-    const film = item.kind === "movie";
+    const film = item.kind === "movie" || item.type === "Movie";
     let meta = "";
-    if (film) {
+    if (item.kind === "movie") {
         meta = formatTime(MediaCore.totalMinutes(item));
     } else if (item.type === "Movie") {
         meta = "Anime movie";
@@ -1347,6 +1371,10 @@ function startPicked() {
 
     if (item.kind === "movie") {
         markFilmWatched(item.id);
+        return;
+    }
+    if (item.type === "Movie") {
+        addEpisode(animeList.indexOf(item));   // an anime movie: marks it watched
         return;
     }
     // Without an episode count there is nothing to track yet: ask for it.

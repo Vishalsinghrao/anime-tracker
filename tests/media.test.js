@@ -312,3 +312,14 @@ test("picking a TMDB suggestion fills poster, minutes and genres", async functio
     assert.match(app.text("#credit"), /not endorsed or certified by TMDB/);
     app.close();
 });
+
+test("retyping the title drops the seasons filled from another show", async function () {
+    const app = open([], { fetch: tvmaze });
+    app.type("#series-name", "Mock Har");
+    await pause(500);
+    app.click("#series-dropdown .search-result");
+    await pause(20);
+    app.type("#series-name", "Zz");
+    assert.equal(app.document.querySelector("#series-seasons").value, "");
+    app.close();
+});

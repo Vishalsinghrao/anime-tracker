@@ -147,3 +147,21 @@ test("an anime added by title gets its episode count from AniList", async functi
     assert.equal(anime.poster, "https://example.test/p.jpg");
     app.window.close();
 });
+
+test("a picked anime movie is marked watched, not 'started'", function () {
+    const app = open("anime", { animeList: JSON.stringify([WATCHING, PLANNED_FILM]) });
+    app.window.eval("pickForMe()");
+    assert.equal(app.text("#pick-go"), "✓ Watched it");
+    app.window.eval("startPicked()");
+    assert.equal(app.list("animeList").find(function (a) { return a.id === "a2"; }).status, "Completed");
+    app.window.close();
+});
+
+test("quick add asks before adding something you already have", function () {
+    const app = open("anime", {});
+    app.window.confirm = function () { return false; };
+    app.planTab();
+    app.add("watched  now");
+    assert.equal(app.list("animeList").length, 1);
+    app.window.close();
+});
