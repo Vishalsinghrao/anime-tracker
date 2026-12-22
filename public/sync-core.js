@@ -102,6 +102,11 @@
     // so the merge copies them over when the winning copy doesn't have them.
     const META_FIELDS = ["poster", "banner", "color", "genres", "score", "minutesPerEpisode"];
 
+    // Things you typed on an anime (wishlist note, where to watch). A copy that
+    // never had the field takes it from the other one; clearing a box saves ""
+    // (not "missing"), so a cleared note stays cleared.
+    const TYPED_FIELDS = ["note", "where"];
+
     function isMissing(value) {
         return value === undefined
             || value === null
@@ -150,11 +155,16 @@
         // the same title. (After a rename the old poster belongs to the old
         // name; the app fetches a fresh one instead.)
         if (sameTitle(winner, loser)) {
-            META_FIELDS.forEach(function (field) {
+            META_FIELDS.concat(TYPED_FIELDS).forEach(function (field) {
                 if (isMissing(result[field]) && !isMissing(loser[field])) {
                     result[field] = loser[field];
                 }
             });
+
+            // A wishlist anime can start with 0 episodes (not known yet).
+            if (result.episodes === 0 && loser.episodes > 0) {
+                result.episodes = loser.episodes;
+            }
         }
 
         if (winner.watchDates || loser.watchDates) {

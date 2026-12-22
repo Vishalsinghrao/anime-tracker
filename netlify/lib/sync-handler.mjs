@@ -12,6 +12,13 @@
  *      POST -> MERGE the uploaded list into the stored one (never replace),
  *              save it, and return the merged result.
  *
+ * TWO BLOBS:
+ *   "data"  = anime, same shape as always: { items, deleted }
+ *   "media" = series and movies:           { items, deleted }
+ * They are separate on purpose. An older copy of the app sends no "media" and
+ * gets none back, and even an older copy of THIS SERVER CODE (after a rollback)
+ * only ever writes "data", so it cannot wipe series and movies.
+ *
  * The passphrase itself is never stored in code — only in the Netlify env var.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
@@ -20,8 +27,12 @@ import core from "../../public/sync-core.js";
 const { mergeData } = core;
 
 export const MAX_WRONG_PER_DAY = 20;
-const MAX_BODY_CHARS = 2000000;   // ~2 MB; your list is ~50 KB
+const MAX_BODY_CHARS = 4000000;   // ~4 MB; your list is ~50 KB
 const DATA_KEY = "data";
+const MEDIA_KEY = "media";
+// One-time copy of "data", made before the first write by a version of the app
+// that knows about series and movies. Never overwritten.
+export const BACKUP_KEY = "data-backup-before-media";
 const LOCK_KEY = "lockout";
 
 function reply(status, body) {
@@ -95,17 +106,15 @@ function cleanUpload(body) {
     return { items: items, deleted: deleted };
 }
 
-export async function handleSync(req, options) {
+// Passphrase + lockout check, shared with the movie search function.
+// Returns null when the request may continue, or the reply to send instead.
+export async function checkAccess(req, options) {
     const store = options.store;
     const passphrase = options.passphrase;
     const now = options.now !== undefined ? options.now : Date.now();
 
     if (!passphrase) {
         return reply(500, { error: "not-configured" });
-    }
-
-    if (req.method !== "GET" && req.method !== "POST") {
-        return reply(405, { error: "method-not-allowed" });
     }
 
     const lockout = await readLockout(store, now);
@@ -127,9 +136,66 @@ export async function handleSync(req, options) {
         return reply(401, { error: "wrong-passphrase" });
     }
 
+    return null;
+}
+
+// Read -> merge -> save "only if nobody saved in between". If another device
+// saved at the same moment, read again and redo the merge. Returns null if it
+// kept losing that race.
+async function mergeInto(store, key, upload) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+        const current = await store.getWithMetadata(key, { type: "json" });
+        const stored = current ? current.data : { items: [], deleted: {} };
+        const merged = mergeData(stored, upload);
+
+        let condition = {};
+        if (current === null) {
+            condition = { onlyIfNew: true };
+        } else if (current.etag) {
+            condition = { onlyIfMatch: current.etag };
+        }
+
+        const result = await store.setJSON(key, merged, condition);
+        if (!result || result.modified !== false) {
+            return merged;
+        }
+    }
+    return null;
+}
+
+async function backupOnce(store) {
+    if (await store.get(BACKUP_KEY, { type: "json" })) {
+        return;
+    }
+    const data = await store.get(DATA_KEY, { type: "json" });
+    if (data) {
+        await store.setJSON(BACKUP_KEY, data, { onlyIfNew: true });
+    }
+}
+
+export async function handleSync(req, options) {
+    const store = options.store;
+
+    if (!options.passphrase) {
+        return reply(500, { error: "not-configured" });
+    }
+
+    if (req.method !== "GET" && req.method !== "POST") {
+        return reply(405, { error: "method-not-allowed" });
+    }
+
+    const refused = await checkAccess(req, options);
+    if (refused !== null) {
+        return refused;
+    }
+
     if (req.method === "GET") {
         const stored = await store.get(DATA_KEY, { type: "json" });
-        return reply(200, stored || { items: [], deleted: {} });
+        const media = await store.get(MEDIA_KEY, { type: "json" });
+        return reply(200, Object.assign(
+            {}, stored || { items: [], deleted: {} },
+            { media: media || { items: [], deleted: {} } }
+        ));
     }
 
     // ---- POST: merge upload into stored data ----
@@ -146,26 +212,26 @@ export async function handleSync(req, options) {
     }
 
     const upload = cleanUpload(body);
+    // Only newer versions of the app send "media".
+    const mediaUpload = body && body.media ? cleanUpload(body.media) : null;
 
-    // Read -> merge -> save "only if nobody saved in between". If another
-    // device saved at the same moment, read again and redo the merge.
-    for (let attempt = 0; attempt < 5; attempt++) {
-        const current = await store.getWithMetadata(DATA_KEY, { type: "json" });
-        const stored = current ? current.data : { items: [], deleted: {} };
-        const merged = mergeData(stored, upload);
-
-        let condition = {};
-        if (current === null) {
-            condition = { onlyIfNew: true };
-        } else if (current.etag) {
-            condition = { onlyIfMatch: current.etag };
-        }
-
-        const result = await store.setJSON(DATA_KEY, merged, condition);
-        if (!result || result.modified !== false) {
-            return reply(200, merged);
-        }
+    if (mediaUpload !== null) {
+        await backupOnce(store);
     }
 
-    return reply(503, { error: "busy-try-again" });
+    const merged = await mergeInto(store, DATA_KEY, upload);
+    if (merged === null) {
+        return reply(503, { error: "busy-try-again" });
+    }
+
+    if (mediaUpload === null) {
+        return reply(200, merged);   // older app: exactly the reply it has always had
+    }
+
+    const media = await mergeInto(store, MEDIA_KEY, mediaUpload);
+    if (media === null) {
+        return reply(503, { error: "busy-try-again" });
+    }
+
+    return reply(200, Object.assign({}, merged, { media: media }));
 }

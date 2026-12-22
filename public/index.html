@@ -1676,6 +1676,7 @@
                 <div id="sync-actions" class="form" style="margin-bottom: 18px;">
                     <button class="btn-ghost" onclick="syncNow()">Sync now</button>
                     <button class="btn-ghost" onclick="forgetPassphrase()">Forget passphrase</button>
+                    <button class="btn-ghost" onclick="downloadOldCopy()">Download pre-update copy</button>
                 </div>
             </div>
             <p class="settings-label">Backup</p>
@@ -1873,6 +1874,77 @@
             localStorage.setItem(DELETED_KEY, JSON.stringify(deletedItems));
         }
 
+        // One-time copy of everything exactly as it is on this device, taken
+        // before this version writes anything. Never overwritten.
+        const BACKUP_KEY = "backupBeforeSeriesMovies";
+
+        function backupBeforeUpgrade() {
+            const list = localStorage.getItem(STORAGE_KEY);
+            if (list === null || localStorage.getItem(BACKUP_KEY) !== null) {
+                return;
+            }
+            try {
+                localStorage.setItem(BACKUP_KEY, JSON.stringify({
+                    savedAt: new Date().toISOString(),
+                    animeList: list,
+                    deletedItems: localStorage.getItem(DELETED_KEY)
+                }));
+            } catch (error) {
+                console.log("Couldn't make the backup copy", error);
+            }
+        }
+
+        function downloadOldCopy() {
+            const saved = localStorage.getItem(BACKUP_KEY);
+            if (saved === null) {
+                showToast("No pre-update copy on this device");
+                return;
+            }
+            // Same file format as Export Backup, so Import Backup can read it.
+            saveFile("anime-backup-before-update.json", JSON.parse(saved).animeList);
+        }
+
+        /* Series & movies: their own keys, so an older open tab that only
+           knows "animeList" can't overwrite them. */
+        const MEDIA_KEY = "mediaList";
+        const MEDIA_DELETED_KEY = "mediaDeleted";
+        let mediaSaved = "";   // what we last wrote, to notice another tab's changes
+
+        function readStored(key, fallback) {
+            const saved = localStorage.getItem(key);
+            if (saved === null) {
+                return fallback;
+            }
+            try {
+                return JSON.parse(saved);
+            } catch (error) {
+                localStorage.setItem(key + "_unreadable", saved);   // keep it, never discard
+                return fallback;
+            }
+        }
+
+        function loadMedia() {
+            mediaList = readStored(MEDIA_KEY, []);
+            mediaDeleted = readStored(MEDIA_DELETED_KEY, {});
+            mediaSaved = JSON.stringify(mediaList) + JSON.stringify(mediaDeleted);
+        }
+
+        function saveMedia() {
+            const stored = {
+                items: readStored(MEDIA_KEY, []),
+                deleted: readStored(MEDIA_DELETED_KEY, {})
+            };
+            // Another tab saved since we last did: combine, don't overwrite.
+            if (JSON.stringify(stored.items) + JSON.stringify(stored.deleted) !== mediaSaved) {
+                const merged = AnimeSync.mergeData(stored, { items: mediaList, deleted: mediaDeleted });
+                mediaList = merged.items;
+                mediaDeleted = merged.deleted;
+            }
+            localStorage.setItem(MEDIA_KEY, JSON.stringify(mediaList));
+            localStorage.setItem(MEDIA_DELETED_KEY, JSON.stringify(mediaDeleted));
+            mediaSaved = JSON.stringify(mediaList) + JSON.stringify(mediaDeleted);
+        }
+
         function loadDeleted() {
             const saved = localStorage.getItem(DELETED_KEY);
             if (saved === null) {
@@ -1945,8 +2017,12 @@
             return JSON.parse(saved);
         }
 
+        backupBeforeUpgrade();   // must stay above the first save
         let animeList = loadData();
         let deletedItems = loadDeleted();
+        let mediaList = [];
+        let mediaDeleted = {};
+        loadMedia();
         migrateData(animeList);
         sortList();
         saveData();   // save right away so the new ids stay the same after a refresh
@@ -3522,9 +3598,17 @@
             return Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
         }
 
-        async function exportData() {
-            const text = JSON.stringify(animeList, null, 2);
+        // With no series or movies the backup is the same plain anime list as
+        // always. Otherwise it holds both.
+        function exportData() {
+            let data = animeList;
+            if (mediaList.length > 0) {
+                data = { format: "tracker-backup-2", anime: animeList, media: mediaList };
+            }
+            return saveFile("anime-backup.json", JSON.stringify(data, null, 2));
+        }
 
+        async function saveFile(fileName, text) {
             // The app's WebView can't use a download link (<a download>) at all,
             // so inside the app we write the file to app storage and hand it to
             // Android's own share sheet (Save to Files, WhatsApp, Gmail, ...).
@@ -3532,7 +3616,7 @@
                 try {
                     const { Filesystem, Share } = window.Capacitor.Plugins;
                     const written = await Filesystem.writeFile({
-                        path: "anime-backup.json",
+                        path: fileName,
                         data: text,
                         directory: "CACHE",
                         encoding: "utf8"
@@ -3552,8 +3636,52 @@
             const file = new Blob([text], { type: "application/json" });
             const link = document.createElement("a");
             link.href = URL.createObjectURL(file);
-            link.download = "anime-backup.json";
+            link.download = fileName;
             link.click();
+        }
+
+        // Accepts both backup formats. Returns a message, or throws.
+        function importBackup(text) {
+            const data = JSON.parse(text);
+            const anime = Array.isArray(data) ? data : data && data.anime;
+            const media = Array.isArray(data) ? [] : (data && data.media) || [];
+
+            if (!Array.isArray(anime) || !Array.isArray(media)) {
+                return "This is not a valid anime backup file.";
+            }
+
+            // Merge, don't replace: with sync, anything "removed" by a
+            // replace would just come back from the server anyway.
+            // Current list = "server" side, so it wins ties (old
+            // backups have updatedAt 0) and keeps your latest progress.
+            migrateData(anime);   // old backups have no id/sortKey yet
+            const countBefore = animeList.length;
+            const merged = AnimeSync.mergeData(
+                { items: animeList, deleted: deletedItems },
+                { items: anime, deleted: {} }
+            );
+            animeList = merged.items;
+            deletedItems = merged.deleted;
+
+            const mediaBefore = mediaList.length;
+            const mergedMedia = AnimeSync.mergeData(
+                { items: mediaList, deleted: mediaDeleted },
+                { items: media, deleted: {} }
+            );
+            mediaList = mergedMedia.items;
+            mediaDeleted = mergedMedia.deleted;
+
+            noteUserChange();
+            saveData();
+            saveMedia();
+            renderList();
+            loadAnimeInfo();
+
+            let message = "Backup imported: " + (animeList.length - countBefore) + " new anime added";
+            if (media.length > 0) {
+                message = message + ", " + (mediaList.length - mediaBefore) + " new series/movies";
+            }
+            return message;
         }
 
         document.getElementById("import-file").addEventListener("change", function (event) {
@@ -3571,30 +3699,7 @@
                 }
 
                 try {
-                    const data = JSON.parse(reader.result);
-
-                    if (!Array.isArray(data)) {
-                        alert("This is not a valid anime backup file.");
-                        return;
-                    }
-
-                    // Merge, don't replace: with sync, anything "removed" by a
-                    // replace would just come back from the server anyway.
-                    // Current list = "server" side, so it wins ties (old
-                    // backups have updatedAt 0) and keeps your latest progress.
-                    migrateData(data);   // old backups have no id/sortKey yet
-                    const countBefore = animeList.length;
-                    const merged = AnimeSync.mergeData(
-                        { items: animeList, deleted: deletedItems },
-                        { items: data, deleted: {} }
-                    );
-                    animeList = merged.items;
-                    deletedItems = merged.deleted;
-                    noteUserChange();
-                    saveData();
-                    renderList();
-                    loadAnimeInfo();
-                    alert("Backup imported: " + (animeList.length - countBefore) + " new anime added");
+                    alert(importBackup(reader.result));
                 } catch (error) {
                     alert("Could not read this file.");
                 }
@@ -3699,7 +3804,11 @@
                         "Content-Type": "application/json",
                         "X-Sync-Passphrase": encodeURIComponent(passphrase)
                     },
-                    body: JSON.stringify({ items: animeList, deleted: deletedItems }),
+                    body: JSON.stringify({
+                        items: animeList,
+                        deleted: deletedItems,
+                        media: { items: mediaList, deleted: mediaDeleted }
+                    }),
                     cache: "no-store"
                 });
 
@@ -3760,6 +3869,14 @@
             animeList = merged.items;
             deletedItems = merged.deleted;
             saveData();
+
+            // A server that doesn't know about series/movies sends none: keep ours.
+            if (reply.media && Array.isArray(reply.media.items)) {
+                const media = AnimeSync.mergeData(reply.media, { items: mediaList, deleted: mediaDeleted });
+                mediaList = media.items;
+                mediaDeleted = media.deleted;
+                saveMedia();
+            }
 
             if (editingId !== null) {
                 editingIndex = animeList.findIndex(function (anime) {
