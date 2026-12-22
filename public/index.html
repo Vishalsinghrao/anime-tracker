@@ -1675,6 +1675,59 @@
             color: inherit;
         }
 
+        .wishlist {
+            margin-top: 10px;
+            padding: 14px;
+        }
+
+        .wishlist .settings-label {
+            margin-top: 14px;
+        }
+
+        .wishlist .form {
+            margin-bottom: 0;
+        }
+
+        .wishlist .name-field,
+        .wishlist .form > input {
+            flex-basis: 100%;
+        }
+
+        .wishlist .form > button {
+            flex: 1;
+        }
+
+        button:disabled {
+            opacity: 0.55;
+            cursor: default;
+            transform: none;
+        }
+
+        #pick-dialog {
+            text-align: center;
+        }
+
+        #pick-dialog h2 {
+            margin: 0 0 6px;
+            font-family: var(--heading-font);
+            overflow-wrap: anywhere;
+        }
+
+        #pick-dialog .celebrate-poster {
+            width: 140px;
+            height: 205px;
+            margin-top: 4px;
+        }
+
+        #pick-dialog .dialog-buttons button {
+            padding: 12px 6px;
+            white-space: nowrap;
+        }
+
+        .pick-label {
+            margin: 0 0 8px;
+        }
+
         /* date boxes and number boxes can share a narrow row */
         .form input[type="date"] {
             min-width: 150px;
@@ -1765,6 +1818,19 @@
         </div>
         <input id="search-input" class="search" placeholder="🔍  Search your anime...">
         <div id="tabs" class="tabs"></div>
+        <div id="wishlist" class="wishlist panel" hidden>
+            <button id="pick-btn" class="dialog-wide" onclick="pickForMe()">🎲 Pick for me</button>
+            <p class="settings-label">Quick add to Plan to Watch</p>
+            <div class="form">
+                <div class="name-field">
+                    <input id="wish-name" placeholder="Title" autocomplete="off">
+                    <div id="wish-dropdown" class="search-dropdown panel"></div>
+                </div>
+                <input id="wish-note" placeholder="Note (e.g. Harsh told me)">
+                <input id="wish-where" placeholder="Where to watch (optional)">
+                <button id="wish-add-btn">Add to list</button>
+            </div>
+        </div>
         <div class="view-row">
             <span id="view-label">Completed &amp; movies as:</span>
             <div class="view-toggle">
@@ -1819,7 +1885,7 @@
                 </select>
             </label>
             <label>Status
-                <select id="edit-status">
+                <select id="edit-status" onchange="updateEditFields()">
                     <option value="Watching">Watching</option>
                     <option value="Plan to Watch">Plan to Watch</option>
                     <option value="Completed">Completed</option>
@@ -1837,6 +1903,14 @@
         <label><span id="edit-minutes-text">Minutes / episode</span>
             <input id="edit-minutes" type="number" placeholder="24 (default)">
         </label>
+        <div id="edit-wish-row" hidden>
+            <label>Note
+                <input id="edit-note" placeholder="e.g. Harsh told me">
+            </label>
+            <label>Where to watch
+                <input id="edit-where" placeholder="e.g. Crunchyroll">
+            </label>
+        </div>
         <button class="btn-ghost dialog-wide" onclick="changePosterFromEdit()">🖼 Change poster</button>
         <div class="dialog-buttons">
             <button class="btn-danger" onclick="deleteAnime()">Delete</button>
@@ -1888,6 +1962,16 @@
             <button class="btn-danger" onclick="deleteMedia()">Delete</button>
             <button class="btn-ghost" onclick="closeMediaEdit()">Cancel</button>
             <button onclick="saveMediaEdit()">Save</button>
+        </div>
+    </dialog>
+
+    <dialog id="pick-dialog">
+        <p class="settings-label pick-label">Picked for you</p>
+        <div id="pick-body"></div>
+        <div class="dialog-buttons">
+            <button class="btn-ghost" onclick="closePick()">Close</button>
+            <button class="btn-ghost" onclick="pickForMe()">🎲 Another</button>
+            <button id="pick-go" onclick="startPicked()">▶ Start</button>
         </div>
     </dialog>
 
@@ -2267,6 +2351,9 @@
             }
             if (filter === "Movies") {
                 return isMovie(anime);
+            }
+            if (filter === "Plan to Watch") {
+                return anime.status === filter;   // the wishlist includes planned anime movies
             }
             return !isMovie(anime) && anime.status === filter;
         }
@@ -2868,6 +2955,8 @@
                 if (anime.status !== "Completed") {
                     buttonHtml = `<button class="plus-btn" onclick="addEpisode(${index})">✓ Mark as watched</button>`;
                 }
+            } else if (!anime.episodes) {
+                detailsHtml = `<p class="info">Episodes not known yet · add them with ✎</p>`;
             } else {
                 const percent = Math.floor(anime.watched / anime.episodes * 100);
 
@@ -2900,6 +2989,7 @@
                         </div>
                         ${makeChipsHtml(anime)}
                         ${detailsHtml}
+                        ${wishLinesHtml(anime)}
                         ${buttonHtml}
                     </div>
                 </div>
@@ -3052,7 +3142,10 @@
                 }
             });
 
-            if (appendSection(list, "Movies", movies, completedView === "gallery")) {
+            // The wishlist shows cards, so notes are visible.
+            const movieGallery = completedView === "gallery" && currentFilter !== "Plan to Watch";
+
+            if (appendSection(list, "Movies", movies, movieGallery)) {
                 anyShown = true;
             }
 
@@ -3076,6 +3169,7 @@
                 renderMediaPage(TYPE_KIND[currentType]);
             }
             renderViewToggle();
+            renderWishlistTools();
             firstRender = false;
         }
 
@@ -3134,6 +3228,7 @@
             searchText = "";
             document.getElementById("search-input").value = "";
             hideSearchDropdown();
+            clearWishlistForm();
             renderList();
             window.scrollTo(0, 0);
         }
@@ -3158,7 +3253,7 @@
         }
 
         async function fetchAnimeInfo(query, movieOnly) {
-            const fields = "duration bannerImage averageScore genres coverImage { large color }";
+            const fields = "episodes duration bannerImage averageScore genres coverImage { large color }";
 
             let gql = `query ($search: String) { Media(search: $search, type: ANIME) { ${fields} } }`;
             if (movieOnly) {
@@ -3202,6 +3297,7 @@
                 poster: media.coverImage.large,
                 color: media.coverImage.color,
                 duration: media.duration,
+                episodes: media.episodes,
                 banner: media.bannerImage,
                 score: media.averageScore,
                 genres: genres
@@ -3258,6 +3354,9 @@
                             anime.score = null;
                         }
                     } else {
+                        if (anime.episodes === 0 && info.episodes) {
+                            anime.episodes = info.episodes;
+                        }
                         if (anime.poster === undefined) {
                             anime.poster = info.poster;
                         }
@@ -3524,6 +3623,8 @@
             const movie = document.getElementById("edit-type").value === "Movie";
 
             document.getElementById("edit-episodes-row").style.display = movie ? "none" : "";
+            document.getElementById("edit-wish-row").hidden =
+                document.getElementById("edit-status").value !== "Plan to Watch";
 
             if (movie) {
                 document.getElementById("edit-minutes-text").textContent = "Runtime (minutes)";
@@ -3549,6 +3650,8 @@
             document.getElementById("edit-episodes").value = anime.episodes;
             document.getElementById("edit-watched").value = anime.watched;
             document.getElementById("edit-minutes").value = minutesValue;
+            document.getElementById("edit-note").value = anime.note || "";
+            document.getElementById("edit-where").value = anime.where || "";
 
             updateEditFields();
             document.getElementById("edit-dialog").showModal();
@@ -3589,7 +3692,11 @@
                 episodes = parseInt(document.getElementById("edit-episodes").value);
                 watched = parseInt(document.getElementById("edit-watched").value);
 
-                if (isNaN(episodes) || episodes <= 0 || isNaN(watched) || watched < 0) {
+                // A wishlist anime may not have an episode count yet.
+                if (status === "Plan to Watch" && !episodes && !watched) {
+                    episodes = 0;
+                    watched = 0;
+                } else if (isNaN(episodes) || episodes <= 0 || isNaN(watched) || watched < 0) {
                     alert("Please fill in episodes correctly.");
                     return;
                 }
@@ -3603,7 +3710,7 @@
                     watched = episodes;
                 }
 
-                if (watched === episodes) {
+                if (watched === episodes && episodes > 0) {
                     status = "Completed";
                 }
             }
@@ -3641,6 +3748,13 @@
             anime.watched = watched;
             anime.status = status;
             anime.minutesPerEpisode = minutesPerEpisode;
+            // Only written when changed, so other anime keep their old shape.
+            ["note", "where"].forEach(function (field) {
+                const value = document.getElementById("edit-" + field).value.trim();
+                if (value !== (anime[field] || "")) {
+                    anime[field] = value;
+                }
+            });
             addWatchDate(anime, watched - oldWatched);
             touch(anime);
 
@@ -4386,6 +4500,10 @@
                 }
                 if (document.getElementById("edit-dialog").open) {
                     closeEdit();
+                    return;
+                }
+                if (document.getElementById("pick-dialog").open) {
+                    closePick();
                     return;
                 }
                 if (document.getElementById("media-dialog").open) {

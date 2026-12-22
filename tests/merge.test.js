@@ -154,3 +154,14 @@ test("FIRST SYNC: laptop + phone old lists -> no duplicates, nothing lost", func
         ["m:series:death note", "m:series:laptop only", "m:series:phone only", "m:series:solo leveling"]
     );
 });
+
+test("wishlist note, place and a late episode count survive a merge", function () {
+    const bare = { id: "x", name: "X", episodes: 0, watched: 0, status: "Plan to Watch", updatedAt: 5, sortKey: 1 };
+    const full = Object.assign({}, bare, { episodes: 12, note: "Harsh told me", where: "Netflix", updatedAt: 1 });
+    const merged = mergeData({ items: [bare] }, { items: [full] }).items[0];
+    assert.deepEqual([merged.episodes, merged.note, merged.where], [12, "Harsh told me", "Netflix"]);
+
+    // a note you cleared stays cleared
+    const cleared = Object.assign({}, full, { note: "", updatedAt: 9 });
+    assert.equal(mergeData({ items: [full] }, { items: [cleared] }).items[0].note, "");
+});

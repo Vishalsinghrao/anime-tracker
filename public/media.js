@@ -217,6 +217,8 @@ function renderMediaGreeting(kind, items) {
     }
     if (hero && kind === "series") {
         buttonHtml = `<button onclick="scrollToSection('continue-section')">Continue watching ▶</button>`;
+    } else if (hero && kind === "movie") {
+        buttonHtml = `<button onclick="pickForMe()">🎲 Pick for me</button>`;
     }
 
     document.getElementById("greeting").innerHTML = greetingHtml(bgClass, bgStyle, buttonHtml);
@@ -1129,11 +1131,240 @@ async function fillFilm(id, result) {
     }
 }
 
+/* ---------- Wishlist: quick add + "Pick for me" (all three types) ---------- */
+
+let wishSuggest = null;
+let lastPickId = null;
+
+function wishlist() {
+    const items = currentType === "anime" ? animeList : mediaOfKind(TYPE_KIND[currentType]);
+    return items.filter(function (item) { return item.status === "Plan to Watch"; });
+}
+
+// Shown only on the "Plan" tab. The boxes are part of the page itself, so a
+// sync redrawing the list never wipes what you're typing.
+function renderWishlistTools() {
+    document.getElementById("wishlist").hidden = currentFilter !== "Plan to Watch";
+    const count = wishlist().length;
+    const button = document.getElementById("pick-btn");
+    button.textContent = count === 0 ? "🎲 Pick for me (list is empty)" : "🎲 Pick for me";
+    button.disabled = count === 0;
+}
+
+function clearWishlistForm() {
+    wishSuggest.clear();
+    setValue("wish-note", "");
+    setValue("wish-where", "");
+}
+
+async function searchWishTitles(text, signal) {
+    if (currentType === "series") {
+        return searchSeries(text, signal);
+    }
+    if (currentType === "movies") {
+        return searchFilms(text, signal);
+    }
+    const found = await fetchAnimeSearch(text, signal);
+    return found.map(function (media) {
+        const year = media.startDate && media.startDate.year;
+        const film = media.format === "MOVIE";
+        return {
+            title: media.title.romaji || "",
+            meta: [film ? "Movie" : "TV", year, media.episodes ? media.episodes + " ep" : ""].filter(Boolean).join(" · "),
+            poster: media.coverImage && media.coverImage.large,
+            anime: media
+        };
+    });
+}
+
+function addAnimeWish(name, note, where, picked) {
+    const media = picked && picked.anime;
+    const film = Boolean(media) && media.format === "MOVIE";
+
+    const anime = {
+        id: makeId(),
+        name: name,
+        type: film ? "Movie" : "Series",
+        episodes: film ? 1 : (media && media.episodes) || 0,   // 0 = not known yet
+        watched: 0,
+        status: "Plan to Watch",
+        sortKey: Date.now()
+    };
+    if (note) {
+        anime.note = note;
+    }
+    if (where) {
+        anime.where = where;
+    }
+    if (media) {
+        anime.poster = media.coverImage ? media.coverImage.large : null;
+        anime.color = media.coverImage ? media.coverImage.color : null;
+        anime.banner = media.bannerImage;
+        anime.score = media.averageScore;
+        anime.genres = media.genres || [];
+        if (media.duration) {
+            anime.minutesPerEpisode = media.duration;
+        }
+    }
+
+    touch(anime);
+    animeList.push(anime);
+    saveData();
+    renderList();
+    loadAnimeInfo();   // poster and episode count, if it wasn't picked from the list
+}
+
+function addWish() {
+    const name = readValue("wish-name");
+    const note = readValue("wish-note");
+    const where = readValue("wish-where");
+    const picked = wishSuggest.picked();
+
+    if (name === "") {
+        showToast("Type a title first");
+        return;
+    }
+
+    const sameName = wishlist().some(function (item) {
+        return AnimeSync.normalizeName(item.name) === AnimeSync.normalizeName(name);
+    });
+    if (sameName) {
+        showToast("Already in your Plan to Watch");
+        return;
+    }
+
+    if (currentType === "anime") {
+        addAnimeWish(name, note, where, picked);
+    } else {
+        const kind = TYPE_KIND[currentType];
+        const info = picked ? Object.assign({}, picked.full || picked.basic) : {};
+        const fields = { kind: kind, name: name, note: note, where: where, status: "Plan to Watch" };
+        if (kind === "series") {
+            const seasons = info.seasons || [];
+            delete info.seasons;
+            Object.assign(fields, { seasons: seasons, episodes: MediaCore.totalEpisodes(seasons), watched: 0, minutesPerEpisode: null });
+        } else {
+            Object.assign(fields, { minutes: null, watchedDate: "" });
+        }
+        const item = addMediaItem(Object.assign(fields, info));
+        renderList();
+        if (kind === "series") {
+            fillSeries(item.id);
+        } else if (picked && !picked.full) {
+            fillFilm(item.id, picked);
+        }
+    }
+
+    clearWishlistForm();
+    showToast("Added to Plan to Watch");
+}
+
+function pickForMe() {
+    const item = MediaCore.pickRandom(wishlist(), lastPickId);
+    if (!item) {
+        showToast("Your Plan to Watch list is empty");
+        return;
+    }
+    lastPickId = item.id;
+
+    const film = item.kind === "movie";
+    let meta = "";
+    if (film) {
+        meta = formatTime(MediaCore.totalMinutes(item));
+    } else if (item.type === "Movie") {
+        meta = "Anime movie";
+    } else if (item.episodes) {
+        meta = item.episodes + " episodes";
+    }
+
+    document.getElementById("pick-body").innerHTML = `
+        ${mediaPosterHtml(item, "celebrate-poster")}
+        <h2>${escapeHtml(item.name)}</h2>
+        <p class="info">${meta}</p>
+        ${wishLinesHtml(item)}`;
+    document.getElementById("pick-go").textContent = film ? "✓ Watched it" : "▶ Start";
+
+    const dialog = document.getElementById("pick-dialog");
+    if (!dialog.open) {
+        dialog.showModal();
+    }
+}
+
+function closePick() {
+    document.getElementById("pick-dialog").close();
+}
+
+function startPicked() {
+    closePick();
+    const item = wishlist().find(function (other) { return other.id === lastPickId; });
+    if (!item) {
+        return;
+    }
+
+    if (item.kind === "movie") {
+        markFilmWatched(item.id);
+        return;
+    }
+    // Without an episode count there is nothing to track yet: ask for it.
+    if (!item.episodes) {
+        if (item.kind === "series") {
+            openMediaEdit(item.id);
+        } else {
+            openEdit(animeList.indexOf(item));
+        }
+        showToast("Add the episodes to start watching");
+        return;
+    }
+
+    item.status = "Watching";
+    touch(item);
+    if (item.kind === "series") {
+        saveMedia();
+    } else {
+        saveData();
+    }
+    currentFilter = "All";
+    renderList();
+    scrollToSection("continue-section");
+    showToast("▶ Now watching " + item.name);
+}
+
+function setUpWishlist() {
+    wishSuggest = attachSuggest(
+        document.getElementById("wish-name"),
+        document.getElementById("wish-dropdown"),
+        async function (text, signal) {
+            const found = await searchWishTitles(text, signal);
+            found.forEach(function (result) {
+                if (result.details) {
+                    result.onPick = async function () {
+                        try {
+                            result.full = await result.details();
+                        } catch (error) {
+                            console.log("Lookup failed", error);
+                        }
+                    };
+                }
+            });
+            return found;
+        }
+    );
+
+    document.getElementById("wish-add-btn").addEventListener("click", addWish);
+    document.getElementById("wishlist").addEventListener("keydown", function (event) {
+        if (event.key === "Enter" && event.target.tagName === "INPUT") {
+            event.preventDefault();
+            addWish();
+        }
+    });
+}
+
 /* ---------- One place for all taps on series and movies ---------- */
 
 function setUpMedia() {
     setUpSeriesAdd();
     setUpFilmAdd();
+    setUpWishlist();
 
     document.body.addEventListener("click", function (event) {
         const target = event.target.closest("[data-action]");
